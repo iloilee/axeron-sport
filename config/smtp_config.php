@@ -79,8 +79,8 @@ function sendEmail($to, $subject, $body, $altBody = '') {
         $mail->send();
         return true;
     } catch (Exception $e) {
-        echo "<h3 style='color:red;'>LỖI THẬT LÀ: " . $mail->ErrorInfo . "</h3>";
-        die(); // Dừng chạy code luôn để xem lỗi trên màn hình
+        error_log("SMTP sendEmail failed (to: {$to}): " . $mail->ErrorInfo . " | " . $e->getMessage());
+        return false;
     }
 }
 

@@ -21,18 +21,46 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input = json_decode(file_get_contents('php://input'), true);
 $action = $input['action'] ?? 'chat';
 $message = $input['message'] ?? '';
-$session_id = $input['session_id'] ?? null;
-$user_id = $_SESSION['user_id'] ?? null;
+$session_id = (isset($input['session_id']) && is_numeric($input['session_id']) && (int)$input['session_id'] > 0)
+    ? (int)$input['session_id']
+    : null;
+$user_id = isset($_SESSION['user_id']) && !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 
 $db = db();
+
+function registerOwnedChatSession(int $sessionId): void {
+    if (!isset($_SESSION['chat_session_ids']) || !is_array($_SESSION['chat_session_ids'])) {
+        $_SESSION['chat_session_ids'] = [];
+    }
+    if (!in_array($sessionId, $_SESSION['chat_session_ids'], true)) {
+        $_SESSION['chat_session_ids'][] = $sessionId;
+        if (count($_SESSION['chat_session_ids']) > 20) {
+            $_SESSION['chat_session_ids'] = array_slice($_SESSION['chat_session_ids'], -20);
+        }
+    }
+}
+
+function canAccessChatSession(array $sessionInfo, ?int $currentUserId): bool {
+    $sessionOwnerId = (isset($sessionInfo['user_id']) && $sessionInfo['user_id'] !== null)
+        ? (int)$sessionInfo['user_id']
+        : null;
+    $sessionId = (int)$sessionInfo['session_id'];
+
+    if ($sessionOwnerId !== null) {
+        return $currentUserId !== null && $sessionOwnerId === $currentUserId;
+    }
+
+    $ownedIds = $_SESSION['chat_session_ids'] ?? [];
+    return is_array($ownedIds) && in_array($sessionId, $ownedIds, true);
+}
 
 if ($action === 'history') {
     if (!$session_id) {
         jsonResponse(true, 'No session', ['messages' => []]);
     }
     
-    $sessionInfo = $db->selectOne("SELECT status FROM chat_sessions WHERE session_id = ?", [$session_id]);
-    if (!$sessionInfo || $sessionInfo['status'] === 'closed') {
+    $sessionInfo = $db->selectOne("SELECT session_id, user_id, status FROM chat_sessions WHERE session_id = ?", [$session_id]);
+    if (!$sessionInfo || $sessionInfo['status'] === 'closed' || !canAccessChatSession($sessionInfo, $user_id)) {
         jsonResponse(true, 'Session closed or invalid', ['messages' => []]);
     }
     
@@ -54,12 +82,14 @@ if (empty(trim($message))) {
 // 1. Quản lý Session
 if (!$session_id) {
     $stmt = $db->query("INSERT INTO chat_sessions (user_id, status) VALUES (?, 'open')", [$user_id]);
-    $session_id = $db->lastInsertId();
+    $session_id = (int)$db->lastInsertId();
+    registerOwnedChatSession($session_id);
 } else {
-    $sessionInfo = $db->selectOne("SELECT status FROM chat_sessions WHERE session_id = ?", [$session_id]);
-    if (!$sessionInfo || $sessionInfo['status'] === 'closed') {
+    $sessionInfo = $db->selectOne("SELECT session_id, user_id, status FROM chat_sessions WHERE session_id = ?", [$session_id]);
+    if (!$sessionInfo || $sessionInfo['status'] === 'closed' || !canAccessChatSession($sessionInfo, $user_id)) {
         $stmt = $db->query("INSERT INTO chat_sessions (user_id, status) VALUES (?, 'open')", [$user_id]);
-        $session_id = $db->lastInsertId();
+        $session_id = (int)$db->lastInsertId();
+        registerOwnedChatSession($session_id);
     }
 }
 

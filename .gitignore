@@ -10,3 +10,10 @@ storage/cache/*
 !storage/cache/.gitkeep
 *.log
 *.tmp
+*.cache
+
+# Ignore database dumps & Python cache
+sports_shop.sql
+*.sql
+__pycache__/
+*.py[cod]

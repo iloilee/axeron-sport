@@ -24,17 +24,43 @@ require_once __DIR__ . '/database.php';
 if (!defined('REMEMBER_COOKIE_NAME')) define('REMEMBER_COOKIE_NAME', 'axeron_remember');
 if (!defined('REMEMBER_COOKIE_DAYS')) define('REMEMBER_COOKIE_DAYS', 30); // Ghi nhớ 30 ngày
 
-// Define BASE_URL
+if (!function_exists('getTrustedHost')) {
+    function getTrustedHost(string $defaultHost = 'www.axeronsport.xyz'): string {
+        $allowedHosts = ['www.axeronsport.xyz', 'axeronsport.xyz', 'localhost', '127.0.0.1'];
+        $extraHosts = $_ENV['APP_ALLOWED_HOSTS'] ?? getenv('APP_ALLOWED_HOSTS') ?: '';
+        if (is_string($extraHosts) && trim($extraHosts) !== '') {
+            foreach (explode(',', $extraHosts) as $extra) {
+                $extra = strtolower(trim($extra));
+                if ($extra !== '') {
+                    $allowedHosts[] = $extra;
+                }
+            }
+        }
+
+        $rawHost = strtolower(trim($_SERVER['HTTP_HOST'] ?? ''));
+        if ($rawHost !== '') {
+            if (in_array($rawHost, $allowedHosts, true)) {
+                return $rawHost;
+            }
+            if (preg_match('/^(localhost|127\.0\.0\.1):\d{1,5}$/', $rawHost)) {
+                return $rawHost;
+            }
+        }
+        return $defaultHost;
+    }
+}
+
+// Define BASE_URL (chỉ dùng host nằm trong allowlist để chống Host Header Injection)
 $protocol = 'http://';
 if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || 
     (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')) {
     $protocol = 'https://';
 }
 
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$host = getTrustedHost('www.axeronsport.xyz');
 
 // Tự động nhận diện thư mục nếu chạy ở localhost, hoặc gỡ bỏ nếu chạy trên domain chính
-if ($host === 'localhost' || $host === '127.0.0.1') {
+if (preg_match('/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/', $host)) {
     $projectDir = '/' . basename(dirname(__DIR__));
 } else {
     $projectDir = '';

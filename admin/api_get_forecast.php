@@ -4,6 +4,16 @@
  */
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/session.php';
+
+if (!isLoggedIn() || !isAdmin() || !hasPermission('analytics')) {
+    http_response_code(403);
+    echo json_encode([
+        'status' => 'error',
+        'error' => 'Bạn không có quyền truy cập chức năng dự báo doanh thu.'
+    ]);
+    exit;
+}
 
 $db = db();
 
@@ -95,6 +105,7 @@ try {
     ]);
 
 } catch (Exception $e) {
+    error_log("Forecast API error: " . $e->getMessage());
     echo json_encode([
         'status' => 'error',
         'error' => $e->getMessage()

@@ -7,18 +7,46 @@
 define('GOOGLE_CLIENT_ID', $_ENV['GOOGLE_CLIENT_ID'] ?? 'YOUR_GOOGLE_CLIENT_ID');
 define('GOOGLE_CLIENT_SECRET', $_ENV['GOOGLE_CLIENT_SECRET'] ?? 'YOUR_GOOGLE_CLIENT_SECRET');
 
-// Tự động nhận diện domain hiện tại (có www hoặc không www, http hoặc https)
+if (!function_exists('getTrustedHost')) {
+    function getTrustedHost(string $defaultHost = 'www.axeronsport.xyz'): string {
+        $allowedHosts = ['www.axeronsport.xyz', 'axeronsport.xyz', 'localhost', '127.0.0.1'];
+        $extraHosts = $_ENV['APP_ALLOWED_HOSTS'] ?? getenv('APP_ALLOWED_HOSTS') ?: '';
+        if (is_string($extraHosts) && trim($extraHosts) !== '') {
+            foreach (explode(',', $extraHosts) as $extra) {
+                $extra = strtolower(trim($extra));
+                if ($extra !== '') {
+                    $allowedHosts[] = $extra;
+                }
+            }
+        }
+
+        $rawHost = strtolower(trim($_SERVER['HTTP_HOST'] ?? ''));
+        if ($rawHost !== '') {
+            if (in_array($rawHost, $allowedHosts, true)) {
+                return $rawHost;
+            }
+            if (preg_match('/^(localhost|127\.0\.0\.1):\d{1,5}$/', $rawHost)) {
+                return $rawHost;
+            }
+        }
+        return $defaultHost;
+    }
+}
+
+// Chỉ dùng domain nằm trong allowlist để chống Host Header Injection
+$domain = getTrustedHost('www.axeronsport.xyz');
+$isLocalHost = (bool)preg_match('/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/', $domain);
+
 $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https" : "http";
 if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
     $protocol = "https";
 }
 
 // FIX: Ép buộc luôn dùng https nếu chạy thực tế vì Google Cloud Console đa số chỉ cho phép https
-if (strpos($_SERVER['HTTP_HOST'] ?? '', 'localhost') === false) {
+if (!$isLocalHost) {
     $protocol = "https";
 }
 
-$domain = $_SERVER['HTTP_HOST'] ?? 'www.axeronsport.xyz';
 define('GOOGLE_REDIRECT_URI', $protocol . '://' . $domain . '/auth/google-callback.php');
 
 // Cấu hình Facebook OAuth

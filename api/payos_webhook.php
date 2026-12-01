@@ -11,7 +11,7 @@ header('Content-Type: application/json');
 $requestBody = file_get_contents('php://input');
 $webhookData = json_decode($requestBody, true);
 
-if (!$webhookData || !isset($webhookData['data']) || !isset($webhookData['signature'])) {
+if (!$webhookData || !isset($webhookData['data']) || !is_array($webhookData['data']) || !isset($webhookData['signature']) || !is_string($webhookData['signature'])) {
     echo json_encode(['success' => false, 'message' => 'Invalid data']);
     exit;
 }
@@ -45,10 +45,10 @@ $queryString = implode('&', $queryArr);
 $calculatedSignature = hash_hmac('sha256', $queryString, $payosChecksumKey);
 
 // Nếu signature khớp, nghĩa là request an toàn và chuẩn xác từ PayOS
-if ($calculatedSignature === $signature) {
+if (hash_equals($calculatedSignature, $signature)) {
     // Lấy thông tin orderCode và trạng thái
-    $orderCode = $data['orderCode'];
-    $code = $data['code']; // "00" nghĩa là thanh toán thành công
+    $orderCode = $data['orderCode'] ?? 0;
+    $code = $data['code'] ?? ''; // "00" nghĩa là thanh toán thành công
     
     if ($code == '00') {
         $db = db();
@@ -57,16 +57,24 @@ if ($calculatedSignature === $signature) {
         // Do lúc gửi API lên PayOS, ta truyền orderCode = order_id
         $orderId = (int)$orderCode;
         
-        $order = $db->selectOne("SELECT total_amount FROM orders WHERE order_id = ?", [$orderId]);
+        $order = $db->selectOne("SELECT total_amount, payment_status FROM orders WHERE order_id = ?", [$orderId]);
         
         if ($order) {
+            // Đảm bảo idempotency: không xử lý lại đơn đã thanh toán đủ
+            if (($order['payment_status'] ?? '') === 'paid') {
+                echo json_encode(['success' => true, 'message' => 'Order already paid']);
+                exit;
+            }
+
+            $paidAmount = (int)($data['amount'] ?? 0);
+
             // Kiểm tra số tiền nhận được so với tổng đơn hàng
-            if ((int)$data['amount'] >= (int)$order['total_amount']) {
-                $db->update("UPDATE orders SET payment_status = 'paid', order_status = 'confirmed', updated_at = NOW() WHERE order_id = ?", [$orderId]);
+            if ($paidAmount >= (int)$order['total_amount']) {
+                $db->update("UPDATE orders SET payment_status = 'paid', order_status = 'confirmed', updated_at = NOW() WHERE order_id = ? AND payment_status != 'paid'", [$orderId]);
                 echo json_encode(['success' => true, 'message' => 'Order updated successfully']);
             } else {
                 // Thanh toán thiếu
-                $db->update("UPDATE orders SET payment_status = 'partial_paid', note = CONCAT(COALESCE(note, ''), '\n[PayOS]: Thanh toán thiếu (', ?, ' / ', ?, ')'), updated_at = NOW() WHERE order_id = ?", [(int)$data['amount'], (int)$order['total_amount'], $orderId]);
+                $db->update("UPDATE orders SET payment_status = 'partial_paid', note = CONCAT(COALESCE(note, ''), '\n[PayOS]: Thanh toán thiếu (', ?, ' / ', ?, ')'), updated_at = NOW() WHERE order_id = ? AND payment_status != 'paid'", [$paidAmount, (int)$order['total_amount'], $orderId]);
                 echo json_encode(['success' => true, 'message' => 'Partial payment recorded']);
             }
         } else {

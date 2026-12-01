@@ -20,17 +20,22 @@ while (ob_get_level()) {
 
 // Custom error handler để trả về JSON khi có lỗi
 function apiErrorHandler($errno, $errstr, $errfile, $errline) {
+    if (!(error_reporting() & $errno)) {
+        return false;
+    }
     $error_msg = "Error [$errno]: $errstr in $errfile on line $errline";
     error_log($error_msg);
-    echo json_encode(['success' => false, 'message' => 'Lỗi server: ' . $errstr, 'debug' => $errfile . ':' . $errline]);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.']);
     exit;
 }
 set_error_handler('apiErrorHandler');
 
 // Custom exception handler
 function apiExceptionHandler($e) {
-    error_log("Exception: " . $e->getMessage());
-    echo json_encode(['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()]);
+    error_log("Exception: " . $e->getMessage() . " in " . $e->getFile() . " on line " . $e->getLine());
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.']);
     exit;
 }
 set_exception_handler('apiExceptionHandler');

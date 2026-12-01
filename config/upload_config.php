@@ -73,12 +73,25 @@ function deleteLocalImage($relativePath) {
         }
     }
     
-    // Fallback thử xoá local file cũ nếu còn
-    $fullPath = UPLOAD_DIR . $relativePath;
-    if (file_exists($fullPath)) {
-        return unlink($fullPath);
+    // Fallback thử xoá local file cũ nếu còn (chặn Path Traversal bằng realpath)
+    if (!is_string($relativePath) || $relativePath === '' || strpos($relativePath, "\0") !== false) {
+        return false;
     }
-    return false;
+
+    $realUploadDir = realpath(UPLOAD_DIR);
+    if ($realUploadDir === false) {
+        return false;
+    }
+
+    $normalizedRelative = ltrim($relativePath, "/\\");
+    $realTargetPath = realpath($realUploadDir . DIRECTORY_SEPARATOR . $normalizedRelative);
+    $uploadDirPrefix = rtrim($realUploadDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+    if ($realTargetPath === false || strpos($realTargetPath, $uploadDirPrefix) !== 0 || !is_file($realTargetPath)) {
+        return false;
+    }
+
+    return unlink($realTargetPath);
 }
 
 /**
