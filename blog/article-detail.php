@@ -420,7 +420,7 @@
 </button>
 </div>
 <!-- Footer -->
-<footer class="w-full py-12 px-margin-desktop bg-inverse-surface text-white full-width mt-12">
+<footer class="w-full py-12 pb-6 px-margin-desktop bg-inverse-surface text-white full-width mt-12">
 <div class="max-w-container-max mx-auto">
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12 border-b border-surface-variant/20 pb-8">
 <!-- Brand Col -->

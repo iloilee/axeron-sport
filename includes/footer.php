@@ -122,7 +122,7 @@ $policyTermsUrl = formatFooterUrl($policyTermsUrl);
 </div>
 
 <!-- Footer Component -->
-<footer class="w-full py-12 px-margin-desktop bg-inverse-surface text-white dark:bg-black full-width flat border-t border-inverse-surface">
+<footer class="w-full py-12 pb-6 mt-auto px-margin-desktop bg-inverse-surface text-white dark:bg-black full-width flat border-t border-inverse-surface">
     <div class="max-w-container-max mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
         <!-- Brand Info -->
         <div class="flex flex-col gap-4">
