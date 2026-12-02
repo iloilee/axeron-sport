@@ -32,6 +32,9 @@ document.addEventListener('DOMContentLoaded', function() {
  */
 function initializeChart() {
     const ctx = document.getElementById('revenueChart').getContext('2d');
+    const chartColors = window.getAdminChartColors
+        ? window.getAdminChartColors()
+        : { textColor: '#6b7280', gridColor: '#f3f4f6', surfaceBg: '#ffffff' };
 
     // Create Gradient for fill area
     let gradient = ctx.createLinearGradient(0, 0, 0, 400);
@@ -50,13 +53,13 @@ function initializeChart() {
                 backgroundColor: gradient,
                 fill: true,
                 tension: 0.4,
-                pointBackgroundColor: '#ffffff',
+                pointBackgroundColor: chartColors.surfaceBg,
                 pointBorderColor: '#BE1E2D',
                 pointBorderWidth: 2,
                 pointRadius: 0,          // Hide points by default
                 pointHoverRadius: 6,     // Show on hover
                 pointHoverBackgroundColor: '#BE1E2D',
-                pointHoverBorderColor: '#ffffff',
+                pointHoverBorderColor: chartColors.surfaceBg,
                 pointHoverBorderWidth: 2,
             }]
         },
@@ -92,19 +95,19 @@ function initializeChart() {
                         drawBorder: false
                     },
                     ticks: {
-                        color: '#6b7280',
+                        color: chartColors.textColor,
                         font: { family: "'Noto Sans', sans-serif" }
                     }
                 },
                 y: {
                     beginAtZero: true,
                     grid: {
-                        color: '#f3f4f6',
+                        color: chartColors.gridColor,
                         drawBorder: false,
                         borderDash: [5, 5] // Dashed grid lines
                     },
                     ticks: {
-                        color: '#6b7280',
+                        color: chartColors.textColor,
                         font: { family: "'Noto Sans', sans-serif" },
                         maxTicksLimit: 6,
                         callback: function(value) {
@@ -226,6 +229,10 @@ function initializeChart() {
                 }
             }
         });
+    }
+
+    if (window.syncAdminChartsTheme) {
+        window.syncAdminChartsTheme(document.documentElement.classList.contains('dark'));
     }
 }
 

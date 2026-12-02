@@ -310,6 +310,7 @@ if ($action === 'dashboard') {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
@@ -408,7 +409,9 @@ if ($action === 'dashboard') {
                 opacity: 1;
                 transition: opacity 0.3s 0.1s;
             }
+        }
     </style>
+    <?php require_once __DIR__ . '/includes/admin-dark-mode.php'; ?>
 </head>
 <body class="bg-gray-100 text-gray-800">
     <!-- Mobile Sidebar Overlay -->
@@ -541,6 +544,10 @@ if ($action === 'dashboard') {
                 <?php endif; ?>
 
                 <div class="border-t border-gray-700 my-4"></div>
+                <button type="button" onclick="toggleAdminDarkMode()" id="admin-dark-btn-sidebar" class="sidebar-link w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg transition-all" aria-label="Chuyển giao diện Sáng/Tối" title="Chuyển giao diện Sáng/Tối">
+                    <span class="material-symbols-outlined" id="admin-dark-icon-sidebar">dark_mode</span>
+                    <span id="admin-dark-text-sidebar">Giao diện Tối</span>
+                </button>
                 <a href="<?= BASE_URL ?>/" target="_blank" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg transition-all">
                     <span class="material-symbols-outlined">open_in_new</span>
                     <span>Xem Website</span>
@@ -585,6 +592,9 @@ if ($action === 'dashboard') {
                     </div>
                 </div>
                 <div class="flex items-center gap-4">
+                    <button type="button" onclick="toggleAdminDarkMode()" id="admin-dark-btn-header" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-axeron-red transition-colors flex items-center justify-center" aria-label="Chuyển giao diện Sáng/Tối" title="Chuyển sang giao diện Tối">
+                        <span class="material-symbols-outlined text-[22px]" id="admin-dark-icon-header">dark_mode</span>
+                    </button>
                     <a href="<?= BASE_URL ?>/" target="_blank" class="text-gray-500 hover:text-axeron-red">
                         <span class="material-symbols-outlined">open_in_new</span>
                     </a>
@@ -1130,6 +1140,11 @@ if ($action === 'dashboard') {
                                             }
                                         }
                                     });
+
+                                    if (window.applyAdminChartTheme) {
+                                        window.applyAdminChartTheme(window.myForecastChart, document.documentElement.classList.contains('dark'));
+                                        window.myForecastChart.update('none');
+                                    }
 
                                     btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span> Cập nhật thành công!';
                                     setTimeout(() => { 
