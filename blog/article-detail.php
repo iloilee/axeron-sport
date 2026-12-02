@@ -466,7 +466,7 @@
 </div>
 </div>
 <div class="text-center font-body-md text-[14px] text-surface-variant/60">
-<p>Copyright © 2024 Axeron Sport. All rights reserved.</p>
+<p>© 2026 <strong class="font-bold text-white">Axeron Sport</strong> - Developed by <strong class="font-bold text-white">iloilee</strong></p>
 </div>
 </div>
 </footer>

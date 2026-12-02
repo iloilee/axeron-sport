@@ -24,7 +24,10 @@ $contactEmail = $footerData['contact_email'] ?? 'contact@axeron.vn';
 $contactAddress = $footerData['contact_address'] ?? '';
 $workHours = $footerData['contact_work_hours'] ?? '08:30 - 21:30';
 $footerAbout = $footerData['footer_about'] ?? 'Hệ thống cung cấp dụng cụ và thời trang thể thao chuyên nghiệp hàng đầu.';
-$footerCopyright = $footerData['footer_copyright'] ?? '© 2026 Axeron Sport - Developed by Le Huu Loi';
+$footerCopyright = $footerData['footer_copyright'] ?? '© 2026 Axeron Sport - Developed by iloilee';
+if (trim($footerCopyright) === '© 2026 Axeron Sport - Developed by Le Huu Loi') {
+    $footerCopyright = '© 2026 Axeron Sport - Developed by iloilee';
+}
 $socialFacebook = $footerData['social_facebook'] ?? '#';
 $socialYoutube = $footerData['social_youtube'] ?? '#';
 $socialInstagram = $footerData['social_instagram'] ?? '#';
@@ -256,7 +259,7 @@ $policyTermsUrl = formatFooterUrl($policyTermsUrl);
     <!-- Copyright -->
     <div class="max-w-container-max mx-auto mt-12 pt-6 border-t border-white/10 text-center">
         <p class="font-body-md text-body-md text-surface-variant text-sm">
-            <?= htmlspecialchars($footerCopyright) ?>
+            <?= preg_replace('/(Axeron Sport|iloilee)/i', '<strong class="font-bold text-white">$1</strong>', htmlspecialchars($footerCopyright, ENT_QUOTES, 'UTF-8')) ?>
         </p>
     </div>
 </footer>
