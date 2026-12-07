@@ -162,7 +162,7 @@ if (!empty($_SESSION['register_redirect'])) {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">phone</span>
                         </div>
-                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="phone" name="phone" placeholder="Nhập số điện thoại" required type="tel" value="<?= htmlspecialchars($old['phone'] ?? $_POST['phone'] ?? '') ?>"/>
+                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="phone" name="phone" placeholder="Your phone" required type="tel" value="<?= htmlspecialchars($old['phone'] ?? $_POST['phone'] ?? '') ?>"/>
                     </div>
                 </div>
 

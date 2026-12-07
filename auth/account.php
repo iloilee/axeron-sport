@@ -179,7 +179,7 @@ $flash = getFlash();
                     <!-- Số điện thoại -->
                     <div class="flex flex-col gap-2">
                         <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="phone">Số điện thoại</label>
-                        <input type="tel" id="phone" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>" pattern="[0-9]{10,11}" title="Vui lòng nhập 10 hoặc 11 chữ số"
+                        <input type="tel" id="phone" name="phone" placeholder="Your phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>" pattern="[0-9]{10,11}" title="Vui lòng nhập 10 hoặc 11 chữ số"
                                class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors font-body-md w-full" />
                     </div>
 

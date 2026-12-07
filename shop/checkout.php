@@ -657,7 +657,7 @@ $totalAmount = max(0, $subtotal + $shippingFee - $discountAmount);
                                 </div>
                                 <div class="flex flex-col gap-1">
                                     <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="phone">Số điện thoại *</label>
-                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="phone" name="phone" placeholder="Nhập số điện thoại" type="tel" value="<?= htmlspecialchars($defaultAddress['phone'] ?? '') ?>" required/>
+                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="phone" name="phone" placeholder="Your phone" type="tel" value="<?= htmlspecialchars($defaultAddress['phone'] ?? '') ?>" required/>
                                 </div>
                                 <div class="flex flex-col gap-1 md:col-span-2">
                                     <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="address">Địa chỉ cụ thể *</label>

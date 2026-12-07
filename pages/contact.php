@@ -117,7 +117,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         <div class="space-y-2">
                             <label class="font-label-lg text-label-lg text-on-surface block" for="phone">Số điện thoại *</label>
                             <input class="w-full border border-surface-dim rounded-lg px-4 py-3 bg-surface focus:bg-white focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-all font-body-md"
-                                id="phone" name="phone" placeholder="Nhập số điện thoại" required="" type="tel" />
+                                id="phone" name="phone" placeholder="Your phone" required="" type="tel" />
                         </div>
                     </div>
                     <div class="space-y-2">

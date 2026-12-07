@@ -207,8 +207,8 @@
         if (!el || el.tagName !== 'INPUT') return false;
         var type = (el.getAttribute('type') || '').toLowerCase();
         var name = (el.getAttribute('name') || '').toLowerCase();
-        if (type === 'password' || type === 'email') return true;
-        if (name === 'full_name' || name === 'fullname' || name === 'name') return true;
+        if (type === 'password' || type === 'email' || type === 'tel') return true;
+        if (name === 'full_name' || name === 'fullname' || name === 'name' || name === 'phone') return true;
         return false;
     }
 
@@ -305,6 +305,9 @@
         } catch (e) {}
         document.documentElement.lang = next;
         translateDocument(next);
+        if (typeof window.axeronRefreshTurnstile === 'function') {
+            window.axeronRefreshTurnstile();
+        }
     }
 
     function toggleLang() {

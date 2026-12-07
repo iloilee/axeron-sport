@@ -31,7 +31,46 @@ function renderTurnstileScript(): string {
     if (!isTurnstileEnabled()) {
         return '';
     }
-    return '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
+    return '<script>
+window.axeronInitTurnstile = function () {
+    if (typeof turnstile === "undefined") return;
+    var isDark = document.documentElement.classList.contains("dark");
+    var lang = document.documentElement.lang === "en" ? "en" : "vi";
+    var nodes = document.querySelectorAll(".axeron-turnstile");
+    for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.dataset.widgetId) continue;
+        el.dataset.widgetId = turnstile.render(el, {
+            sitekey: el.dataset.sitekey,
+            action: el.dataset.action || "",
+            theme: isDark ? "dark" : "light",
+            size: "flexible",
+            language: lang
+        });
+    }
+};
+window.axeronRefreshTurnstile = function () {
+    if (typeof turnstile === "undefined") return;
+    var isDark = document.documentElement.classList.contains("dark");
+    var lang = document.documentElement.lang === "en" ? "en" : "vi";
+    var nodes = document.querySelectorAll(".axeron-turnstile");
+    for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.dataset.widgetId) {
+            try { turnstile.remove(el.dataset.widgetId); } catch (e) {}
+            delete el.dataset.widgetId;
+        }
+        el.dataset.widgetId = turnstile.render(el, {
+            sitekey: el.dataset.sitekey,
+            action: el.dataset.action || "",
+            theme: isDark ? "dark" : "light",
+            size: "flexible",
+            language: lang
+        });
+    }
+};
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=axeronInitTurnstile" async defer></script>';
 }
 
 function renderTurnstileWidget(string $action): string {
@@ -40,7 +79,7 @@ function renderTurnstileWidget(string $action): string {
     }
     $siteKey = htmlspecialchars(turnstileSiteKey(), ENT_QUOTES, 'UTF-8');
     $safeAction = htmlspecialchars($action, ENT_QUOTES, 'UTF-8');
-    return '<div class="my-3 flex justify-center"><div class="cf-turnstile" data-sitekey="' . $siteKey . '" data-action="' . $safeAction . '" data-theme="auto"></div></div>';
+    return '<div class="my-3 w-full"><div class="axeron-turnstile w-full" data-sitekey="' . $siteKey . '" data-action="' . $safeAction . '"></div></div>';
 }
 
 /**

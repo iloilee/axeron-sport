@@ -33,6 +33,7 @@ if (!function_exists('renderAuthFooterScripts')) {
             . 'var isDark=document.documentElement.classList.toggle("dark");'
             . 'try{localStorage.setItem("theme",isDark?"dark":"light");}catch(e){}'
             . 'syncAuthThemeIcon();'
+            . 'if(typeof window.axeronRefreshTurnstile==="function"){window.axeronRefreshTurnstile();}'
             . '}'
             . 'document.addEventListener("DOMContentLoaded",syncAuthThemeIcon);'
             . '</script>';
