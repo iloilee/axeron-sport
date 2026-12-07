@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/rate_limit.php';
+require_once __DIR__ . '/../config/turnstile.php';
 
 // Giới hạn chống Brute Force / Spam Đăng nhập
 checkRateLimit('auth_api', 20, 60);
@@ -20,6 +21,13 @@ $action = $input['action'] ?? '';
 if ($action === 'login') {
     if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
         setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/login.php');
+    }
+
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'login', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        $_SESSION['old_input'] = $input;
+        setFlash('error', $ts['error']);
         axRedirect(BASE_URL . '/auth/login.php');
     }
 
@@ -47,8 +55,12 @@ if ($action === 'login') {
         // Tài khoản chưa xác thực, gửi lại OTP
         require_once __DIR__ . '/../config/smtp_config.php';
         
-        // Kiểm tra rate limit
-        if (isset($_SESSION['last_otp_time_' . $user['email']]) && (time() - $_SESSION['last_otp_time_' . $user['email']]) < 60) {
+        // Kiểm tra rate limit 60s (DB + session)
+        $recentOtp = $db->selectOne(
+            "SELECT id FROM password_resets WHERE email = ? AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) LIMIT 1",
+            [$user['email']]
+        );
+        if ($recentOtp || (isset($_SESSION['last_otp_time_' . $user['email']]) && (time() - $_SESSION['last_otp_time_' . $user['email']]) < 60)) {
             setFlash('error', 'Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã xác thực.');
             axRedirect(BASE_URL . '/auth/login.php');
         }
@@ -56,36 +68,22 @@ if ($action === 'login') {
         $db->delete("DELETE FROM password_resets WHERE user_id = ?", [$user['user_id']]);
         
         $otpCode = generateOTP(OTP_LENGTH);
+        $otpHash = hashOTP($otpCode);
         $resetToken = generateResetToken();
         $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
         
         $db->insert(
             "INSERT INTO password_resets (user_id, email, reset_token, otp_code, expires_at) VALUES (?, ?, ?, ?, ?)",
-            [$user['user_id'], $user['email'], $resetToken, $otpCode, $expiresAt]
+            [$user['user_id'], $user['email'], $resetToken, $otpHash, $expiresAt]
         );
         
         $_SESSION['reg_reset_token'] = $resetToken;
         $_SESSION['reg_email'] = $user['email'];
         $_SESSION['last_otp_time_' . $user['email']] = time();
         
-        $subject = 'Mã xác thực tài khoản - Axeron Sports';
-        $body = '
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="text-align: center; margin-bottom: 30px;">
-                <img src="' . BASE_URL . '/uploads/banners/banner_1781445641.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-            </div>
-            <div style="background: #f9f9f9; border-radius: 10px; padding: 30px; text-align: center;">
-                <h2 style="color: #333; font-size: 20px; margin-bottom: 20px;">Xác thực tài khoản</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Xin chào ' . htmlspecialchars($user['full_name']) . ',</p>
-                <p style="color: #666; font-size: 14px; margin-bottom: 30px;">Mã xác thực của bạn là:</p>
-                <div style="background: #BE1E2D; color: white; font-size: 32px; font-weight: bold; padding: 20px 40px; border-radius: 8px; letter-spacing: 8px; display: inline-block;">
-                    ' . $otpCode . '
-                </div>
-                <p style="color: #999; font-size: 12px; margin-top: 30px;">Mã này sẽ hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút.<br>Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
-            </div>
-        </div>';
-        
-        sendEmail($user['email'], $subject, $body);
+        $subject = 'Mã xác thực tài khoản - Axeron Sport';
+        $fallbackBody = '<p>Xin chào ' . htmlspecialchars($user['full_name']) . ', mã xác thực tài khoản của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+        sendMailHubTemplate($user['email'], 'verify_email', ['otp' => $otpCode], 'vi', $subject, $fallbackBody);
         
         setFlash('success', 'Tài khoản chưa được xác thực. Mã xác thực mới đã được gửi đến email của bạn.');
         axRedirect(BASE_URL . '/auth/verify-register-otp.php');
@@ -192,6 +190,13 @@ if ($action === 'register') {
         axRedirect(BASE_URL . '/auth/register.php');
     }
 
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'register', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        $_SESSION['old_input'] = $input;
+        setFlash('error', $ts['error']);
+        axRedirect(BASE_URL . '/auth/register.php');
+    }
+
     $fullName = sanitize($input['full_name'] ?? '');
     $phone = sanitize($input['phone'] ?? '');
     $confirmPassword = $input['confirm_password'] ?? '';
@@ -248,37 +253,23 @@ if ($action === 'register') {
     require_once __DIR__ . '/../config/smtp_config.php';
     
     $otpCode = generateOTP(OTP_LENGTH);
+    $otpHash = hashOTP($otpCode);
     $resetToken = generateResetToken();
     $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
 
     $db->insert(
         "INSERT INTO password_resets (user_id, email, reset_token, otp_code, expires_at, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
-        [$userId, $email, $resetToken, $otpCode, $expiresAt, $ipAddress]
+        [$userId, $email, $resetToken, $otpHash, $expiresAt, $ipAddress]
     );
 
     $_SESSION['reg_reset_token'] = $resetToken;
     $_SESSION['reg_email'] = $email;
     $_SESSION['last_otp_time_' . $email] = time();
 
-    $subject = 'Mã xác thực đăng ký tài khoản - Axeron Sports';
-    $body = '
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <img src="' . BASE_URL . '/assets/images/logo-axeron.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-        </div>
-        <div style="background: #f9f9f9; border-radius: 10px; padding: 30px; text-align: center;">
-            <h2 style="color: #333; font-size: 20px; margin-bottom: 20px;">Xác thực tài khoản</h2>
-            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Xin chào ' . htmlspecialchars($fullName) . ',</p>
-            <p style="color: #666; font-size: 14px; margin-bottom: 30px;">Mã xác thực của bạn là:</p>
-            <div style="background: #BE1E2D; color: white; font-size: 32px; font-weight: bold; padding: 20px 40px; border-radius: 8px; letter-spacing: 8px; display: inline-block;">
-                ' . $otpCode . '
-            </div>
-            <p style="color: #999; font-size: 12px; margin-top: 30px;">Mã này sẽ hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút.<br>Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
-        </div>
-    </div>';
-
-    sendEmail($email, $subject, $body);
+    $subject = 'Mã xác thực đăng ký tài khoản - Axeron Sport';
+    $fallbackBody = '<p>Xin chào ' . htmlspecialchars($fullName) . ', mã xác thực đăng ký của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+    sendMailHubTemplate($email, 'verify_email', ['otp' => $otpCode], 'vi', $subject, $fallbackBody);
 
     $redirect = $input['redirect'] ?? '';
     if (!empty($redirect) && filter_var($redirect, FILTER_VALIDATE_URL)) {
@@ -289,19 +280,94 @@ if ($action === 'register') {
     axRedirect(BASE_URL . '/auth/verify-register-otp.php');
 }
 
-// Xử lý FORGOT PASSWORD
-if ($action === 'forgot_password') {
+// Xử lý RESEND REGISTER OTP
+if ($action === 'resend_register_otp') {
     require_once __DIR__ . '/../config/smtp_config.php';
+
+    if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/verify-register-otp.php');
+    }
+
+    $targetEmail = sanitize($_SESSION['reg_email'] ?? $email);
+    if (empty($targetEmail) || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
+        setFlash('error', 'Phiên xác thực không hợp lệ.');
+        axRedirect(BASE_URL . '/auth/login.php');
+    }
+
+    $recentOtp = $db->selectOne(
+        "SELECT id FROM password_resets WHERE email = ? AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) LIMIT 1",
+        [$targetEmail]
+    );
+    if ($recentOtp || (isset($_SESSION['last_otp_time_' . $targetEmail]) && (time() - $_SESSION['last_otp_time_' . $targetEmail]) < 60)) {
+        setFlash('error', 'Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã xác thực.');
+        axRedirect(BASE_URL . '/auth/verify-register-otp.php');
+    }
+
+    $user = $db->selectOne("SELECT user_id, full_name FROM users WHERE email = ? AND email_verified = 0", [$targetEmail]);
+    if (!$user) {
+        setFlash('error', 'Tài khoản không tồn tại hoặc đã được xác thực.');
+        axRedirect(BASE_URL . '/auth/login.php');
+    }
+
+    $db->delete("DELETE FROM password_resets WHERE user_id = ?", [$user['user_id']]);
+
+    $otpCode = generateOTP(OTP_LENGTH);
+    $otpHash = hashOTP($otpCode);
+    $resetToken = generateResetToken();
+    $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
+    $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+
+    $db->insert(
+        "INSERT INTO password_resets (user_id, email, reset_token, otp_code, expires_at, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
+        [$user['user_id'], $targetEmail, $resetToken, $otpHash, $expiresAt, $ipAddress]
+    );
+
+    $_SESSION['reg_reset_token'] = $resetToken;
+    $_SESSION['reg_email'] = $targetEmail;
+    $_SESSION['last_otp_time_' . $targetEmail] = time();
+
+    $fallbackBody = '<p>Mã xác thực tài khoản của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+    sendMailHubTemplate($targetEmail, 'verify_email', ['otp' => $otpCode], 'vi', 'Mã xác thực tài khoản - Axeron Sport', $fallbackBody);
+
+    setFlash('success', 'Mã xác thực mới đã được gửi đến email của bạn.');
+    axRedirect(BASE_URL . '/auth/verify-register-otp.php');
+}
+
+// Xử lý FORGOT PASSWORD & RESEND OTP
+if ($action === 'forgot_password' || $action === 'resend_otp') {
+    require_once __DIR__ . '/../config/smtp_config.php';
+
+    $isResend = ($action === 'resend_otp');
+    $redirectErrorUrl = $isResend ? (BASE_URL . '/auth/verify-otp.php') : (BASE_URL . '/auth/forgot-password.php');
+    if ($isResend && empty($email) && !empty($_SESSION['reset_email'])) {
+        $email = sanitize($_SESSION['reset_email']);
+    }
+
+    if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect($redirectErrorUrl);
+    }
+
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'forgot_password', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        setFlash('error', $ts['error']);
+        axRedirect($redirectErrorUrl);
+    }
 
     if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         setFlash('error', 'Email không hợp lệ');
-        axRedirect(BASE_URL . '/auth/forgot-password.php');
+        axRedirect($redirectErrorUrl);
     }
 
-    // Kiểm tra rate limit
-    if (isset($_SESSION['last_otp_time_' . $email]) && (time() - $_SESSION['last_otp_time_' . $email]) < 60) {
+    // Kiểm tra rate limit 60s (DB + session)
+    $recentOtp = $db->selectOne(
+        "SELECT id FROM password_resets WHERE email = ? AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) LIMIT 1",
+        [$email]
+    );
+    if ($recentOtp || (isset($_SESSION['last_otp_time_' . $email]) && (time() - $_SESSION['last_otp_time_' . $email]) < 60)) {
         setFlash('error', 'Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã xác thực.');
-        axRedirect(BASE_URL . '/auth/forgot-password.php');
+        axRedirect($redirectErrorUrl);
     }
 
     // Kiểm tra email có tồn tại không
@@ -316,16 +382,17 @@ if ($action === 'forgot_password') {
     // Xóa các yêu cầu reset cũ của user này
     $db->delete("DELETE FROM password_resets WHERE user_id = ?", [$user['user_id']]);
 
-    // Tạo OTP và token
+    // Tạo OTP (CSPRNG) và lưu HMAC-SHA256 digest vào database
     $otpCode = generateOTP(OTP_LENGTH);
+    $otpHash = hashOTP($otpCode);
     $resetToken = generateResetToken();
     $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
 
-    // Lưu vào database
+    // Lưu vào database (chỉ lưu digest, không lưu plaintext)
     $db->insert(
         "INSERT INTO password_resets (user_id, email, reset_token, otp_code, expires_at, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
-        [$user['user_id'], $email, $resetToken, $otpCode, $expiresAt, $ipAddress]
+        [$user['user_id'], $email, $resetToken, $otpHash, $expiresAt, $ipAddress]
     );
 
     // Lưu token vào session để verify
@@ -333,28 +400,17 @@ if ($action === 'forgot_password') {
     $_SESSION['reset_email'] = $email;
     $_SESSION['last_otp_time_' . $email] = time();
 
-    // Gửi email
-    $subject = 'Mã xác thực đặt lại mật khẩu - Axeron Sports';
-    $body = '
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <img src="' . BASE_URL . '/assets/images/logo-axeron.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-        </div>
-        <div style="background: #f9f9f9; border-radius: 10px; padding: 30px; text-align: center;">
-            <h2 style="color: #333; font-size: 20px; margin-bottom: 20px;">Yêu cầu đặt lại mật khẩu</h2>
-            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Xin chào ' . htmlspecialchars($user['full_name']) . ',</p>
-            <p style="color: #666; font-size: 14px; margin-bottom: 30px;">Mã xác thực của bạn là:</p>
-            <div style="background: #BE1E2D; color: white; font-size: 32px; font-weight: bold; padding: 20px 40px; border-radius: 8px; letter-spacing: 8px; display: inline-block;">
-                ' . $otpCode . '
-            </div>
-            <p style="color: #999; font-size: 12px; margin-top: 30px;">Mã này sẽ hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút.<br>Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
-        </div>
-        <div style="text-align: center; margin-top: 30px; color: #999; font-size: 12px;">
-            <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
-        </div>
-    </div>';
-
-    $emailSent = sendEmail($email, $subject, $body);
+    // Gửi email qua Anubis Mail Hub (template otp_reset, không đặt OTP trong Subject)
+    $subject = 'Mã OTP đặt lại mật khẩu - Axeron Sport';
+    $fallbackBody = '<p>Xin chào ' . htmlspecialchars($user['full_name']) . ', mã OTP đặt lại mật khẩu của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+    $emailSent = sendMailHubTemplate(
+        $email,
+        'otp_reset',
+        ['otp' => $otpCode, 'expiresMinutes' => OTP_EXPIRY_MINUTES],
+        'vi',
+        $subject,
+        $fallbackBody
+    );
 
     if ($emailSent) {
         setFlash('success', 'Mã xác thực đã được gửi đến email của bạn.');
@@ -367,6 +423,13 @@ if ($action === 'forgot_password') {
 
 // Xử lý VERIFY OTP
 if ($action === 'verify_otp') {
+    require_once __DIR__ . '/../config/smtp_config.php';
+
+    if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/verify-otp.php');
+    }
+
     $otp = sanitize($input['otp'] ?? '');
     $resetToken = sanitize($input['reset_token'] ?? '');
 
@@ -393,15 +456,25 @@ if ($action === 'verify_otp') {
         if ($resetRequest['otp_attempts'] >= 5) {
             $db->update("UPDATE password_resets SET used_at = NOW() WHERE id = ?", [$resetRequest['id']]);
             $db->commit();
+            unset($_SESSION['reset_token'], $_SESSION['reset_email']);
             error_log("SECURITY ALERT: OTP brute-force locked for token: $resetToken from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
             setFlash('error', 'Bạn đã nhập sai OTP quá 5 lần. Yêu cầu đã bị hủy.');
             axRedirect(BASE_URL . '/auth/forgot-password.php');
         }
 
-        if ($resetRequest['otp_code'] !== $otp) {
-            $db->update("UPDATE password_resets SET otp_attempts = otp_attempts + 1 WHERE id = ?", [$resetRequest['id']]);
+        if (!verifyOTPHash($otp, $resetRequest['otp_code'])) {
+            $newAttempts = ((int) $resetRequest['otp_attempts']) + 1;
+            if ($newAttempts >= 5) {
+                $db->update("UPDATE password_resets SET otp_attempts = ?, used_at = NOW() WHERE id = ?", [$newAttempts, $resetRequest['id']]);
+                $db->commit();
+                unset($_SESSION['reset_token'], $_SESSION['reset_email']);
+                error_log("SECURITY ALERT: OTP brute-force locked (5th attempt) for token: $resetToken from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
+                setFlash('error', 'Bạn đã nhập sai OTP quá 5 lần. Mã OTP đã bị thu hồi, vui lòng yêu cầu mã mới.');
+                axRedirect(BASE_URL . '/auth/forgot-password.php');
+            }
+            $db->update("UPDATE password_resets SET otp_attempts = ? WHERE id = ?", [$newAttempts, $resetRequest['id']]);
             $db->commit();
-            $remaining = 4 - $resetRequest['otp_attempts'];
+            $remaining = 5 - $newAttempts;
             setFlash('error', 'Mã xác thực không đúng. Bạn còn ' . $remaining . ' lần thử.');
             axRedirect(BASE_URL . '/auth/verify-otp.php');
         }
@@ -432,6 +505,13 @@ if ($action === 'verify_otp') {
 
 // Xử lý VERIFY REGISTER OTP
 if ($action === 'verify_register_otp') {
+    require_once __DIR__ . '/../config/smtp_config.php';
+
+    if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/verify-register-otp.php');
+    }
+
     $otp = sanitize($input['otp'] ?? '');
     $resetToken = sanitize($input['reset_token'] ?? '');
 
@@ -457,15 +537,25 @@ if ($action === 'verify_register_otp') {
         if ($resetRequest['otp_attempts'] >= 5) {
             $db->update("UPDATE password_resets SET used_at = NOW() WHERE id = ?", [$resetRequest['id']]);
             $db->commit();
+            unset($_SESSION['reg_reset_token'], $_SESSION['reg_email']);
             error_log("SECURITY ALERT: OTP register brute-force locked for token: $resetToken from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
             setFlash('error', 'Bạn đã nhập sai OTP quá 5 lần. Vui lòng đăng nhập lại để nhận mã mới.');
             axRedirect(BASE_URL . '/auth/login.php');
         }
 
-        if ($resetRequest['otp_code'] !== $otp) {
-            $db->update("UPDATE password_resets SET otp_attempts = otp_attempts + 1 WHERE id = ?", [$resetRequest['id']]);
+        if (!verifyOTPHash($otp, $resetRequest['otp_code'])) {
+            $newAttempts = ((int) $resetRequest['otp_attempts']) + 1;
+            if ($newAttempts >= 5) {
+                $db->update("UPDATE password_resets SET otp_attempts = ?, used_at = NOW() WHERE id = ?", [$newAttempts, $resetRequest['id']]);
+                $db->commit();
+                unset($_SESSION['reg_reset_token'], $_SESSION['reg_email']);
+                error_log("SECURITY ALERT: OTP register brute-force locked (5th attempt) for token: $resetToken from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
+                setFlash('error', 'Bạn đã nhập sai OTP quá 5 lần. Mã OTP đã bị thu hồi, vui lòng đăng nhập lại để nhận mã mới.');
+                axRedirect(BASE_URL . '/auth/login.php');
+            }
+            $db->update("UPDATE password_resets SET otp_attempts = ? WHERE id = ?", [$newAttempts, $resetRequest['id']]);
             $db->commit();
-            $remaining = 4 - $resetRequest['otp_attempts'];
+            $remaining = 5 - $newAttempts;
             setFlash('error', 'Mã xác thực không đúng. Bạn còn ' . $remaining . ' lần thử.');
             axRedirect(BASE_URL . '/auth/verify-register-otp.php');
         }
@@ -534,28 +624,55 @@ if ($action === 'verify_register_otp') {
 
 // Xử lý RESET PASSWORD
 if ($action === 'reset_password') {
+    if (!verifyCsrfToken($input['csrf_token'] ?? '')) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/reset-password.php');
+    }
+
     $newPassword = $input['new_password'] ?? '';
     $confirmPassword = $input['confirm_password'] ?? '';
     $resetToken = sanitize($input['reset_token'] ?? '');
 
     // Kiểm tra đã xác thực chưa
-    if (empty($_SESSION['reset_verified']) || empty($_SESSION['reset_user_id'])) {
+    if (empty($_SESSION['reset_verified']) || empty($_SESSION['reset_user_id']) || empty($resetToken)) {
         setFlash('error', 'Phiên xác thực đã hết hạn. Vui lòng thực hiện lại.');
         axRedirect(BASE_URL . '/auth/forgot-password.php');
     }
 
-    // Validate
-    if (strlen($newPassword) < 6) {
-        setFlash('error', 'Mật khẩu mới phải có ít nhất 6 ký tự');
-        axRedirect(BASE_URL . '/auth/reset-password.php');
+    $userId = (int) $_SESSION['reset_user_id'];
+
+    // Kiểm tra token chưa bị sử dụng và đã verify trong DB
+    $validReset = $db->selectOne(
+        "SELECT id FROM password_resets WHERE user_id = ? AND reset_token = ? AND verified_at IS NOT NULL AND used_at IS NULL LIMIT 1",
+        [$userId, $resetToken]
+    );
+    if (!$validReset) {
+        unset($_SESSION['reset_token'], $_SESSION['reset_email'], $_SESSION['reset_user_id'], $_SESSION['reset_verified']);
+        setFlash('error', 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã được sử dụng.');
+        axRedirect(BASE_URL . '/auth/forgot-password.php');
     }
 
+    // Validate strong password policy (matching frontend)
+    if (strlen($newPassword) < 8) {
+        setFlash('error', 'Mật khẩu mới phải có ít nhất 8 ký tự');
+        axRedirect(BASE_URL . '/auth/reset-password.php');
+    }
+    if (!preg_match('/[A-Z]/', $newPassword)) {
+        setFlash('error', 'Mật khẩu mới phải có ít nhất 1 chữ hoa');
+        axRedirect(BASE_URL . '/auth/reset-password.php');
+    }
+    if (!preg_match('/[0-9]/', $newPassword)) {
+        setFlash('error', 'Mật khẩu mới phải có ít nhất 1 chữ số');
+        axRedirect(BASE_URL . '/auth/reset-password.php');
+    }
+    if (!preg_match('/[!@#$%^&*()_+\-=\[\]{};\':"\\|,.<>\/?`~]/', $newPassword)) {
+        setFlash('error', 'Mật khẩu mới phải có ít nhất 1 ký tự đặc biệt');
+        axRedirect(BASE_URL . '/auth/reset-password.php');
+    }
     if ($newPassword !== $confirmPassword) {
         setFlash('error', 'Mật khẩu xác nhận không khớp');
         axRedirect(BASE_URL . '/auth/reset-password.php');
     }
-
-    $userId = $_SESSION['reset_user_id'];
 
     // Kiểm tra không được trùng mật khẩu cũ
     $user = $db->selectOne("SELECT password_hash FROM users WHERE user_id = ?", [$userId]);
@@ -564,13 +681,12 @@ if ($action === 'reset_password') {
         axRedirect(BASE_URL . '/auth/reset-password.php');
     }
 
-    // Cập nhật mật khẩu
+    // Cập nhật mật khẩu, tăng session_version & thu hồi toàn bộ phiên đăng nhập cũ
     $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+    updatePasswordAndRevokeSessions($userId, $hash, false);
 
-    $db->update("UPDATE users SET password_hash = ?, updated_at = NOW() WHERE user_id = ?", [$hash, $userId]);
-
-    // Đánh dấu đã sử dụng
-    $db->update("UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND reset_token = ?", [$userId, $resetToken]);
+    // Đánh dấu đã sử dụng (single-use)
+    $db->update("UPDATE password_resets SET used_at = NOW() WHERE id = ?", [$validReset['id']]);
 
     // Xóa session
     unset($_SESSION['reset_token']);

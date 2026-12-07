@@ -36,8 +36,12 @@ define('SMTP_FROM_EMAIL', getenv('SMTP_FROM_EMAIL') ?: 'noreply@axeron.com');
 define('SMTP_ENCRYPTION', getenv('SMTP_ENCRYPTION') ?: 'tls');
 
 // Cấu hình OTP
-define('OTP_EXPIRY_MINUTES', 5);
+define('OTP_EXPIRY_MINUTES', 10);
 define('OTP_LENGTH', 6);
+define(
+    'OTP_HMAC_SECRET',
+    getenv('OTP_HMAC_SECRET') ?: hash('sha256', (getenv('DB_PASS') ?: '') . '|' . (getenv('DB_NAME') ?: 'axeron') . '|axeron-otp-hmac')
+);
 
 /**
  * Gửi email sử dụng PHPMailer
@@ -140,7 +144,93 @@ function sendEmail($to, $subject, $body, $altBody = '') {
 }
 
 /**
- * Tạo mã OTP ngẫu nhiên
+ * Gửi email qua Anubis Mail Hub sử dụng template chuẩn (otp_reset, verify_email, notification)
+ *
+ * @param string $to              Email người nhận
+ * @param string $template        Tên template ('otp_reset' | 'verify_email' | 'notification')
+ * @param array  $data            Dữ liệu template
+ * @param string $lang            Ngôn ngữ ('vi' | 'en')
+ * @param string $fallbackSubject Tiêu đề dự phòng nếu dùng SMTP
+ * @param string $fallbackHtml    Nội dung HTML dự phòng nếu dùng SMTP
+ * @return bool
+ */
+function sendMailHubTemplate($to, $template, $data = [], $lang = 'vi', $fallbackSubject = '', $fallbackHtml = '') {
+    $mailHubKey = trim((string) MAIL_HUB_API_KEY);
+    if ($mailHubKey !== '') {
+        if (!function_exists('curl_init')) {
+            error_log('Anubis Mail Hub sendMailHubTemplate failed: php-curl extension is missing');
+            return false;
+        }
+
+        $endpoint = rtrim((string) MAIL_HUB_URL, '/') . '/v1/send';
+        $payload = json_encode([
+            'app' => MAIL_HUB_APP,
+            'template' => (string) $template,
+            'lang' => ($lang === 'en') ? 'en' : 'vi',
+            'to' => (string) $to,
+            'data' => $data,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'X-API-Key: ' . $mailHubKey,
+            ],
+            CURLOPT_POSTFIELDS => $payload,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($response === false) {
+            error_log("Anubis Mail Hub curl error (to: {$to}): {$curlError}");
+            return false;
+        }
+
+        $decoded = json_decode($response, true);
+        if ($httpCode >= 200 && $httpCode < 300 && !empty($decoded['ok'])) {
+            return true;
+        }
+
+        error_log("Anubis Mail Hub HTTP {$httpCode} (to: {$to}): " . substr($response, 0, 400));
+        return false;
+    }
+
+    if ($fallbackSubject === '' && $fallbackHtml === '') {
+        error_log("sendMailHubTemplate fallback skipped: MAIL_HUB_API_KEY missing and no fallback provided (to: {$to})");
+        return false;
+    }
+
+    return sendEmail($to, $fallbackSubject, $fallbackHtml);
+}
+
+/**
+ * Băm mã OTP bằng HMAC-SHA256 (không lưu plaintext vào DB)
+ */
+function hashOTP($otp) {
+    return hash_hmac('sha256', trim((string) $otp), OTP_HMAC_SECRET);
+}
+
+/**
+ * Xác thực mã OTP với digest HMAC-SHA256 bằng hash_equals
+ */
+function verifyOTPHash($inputOtp, $storedHash) {
+    $storedHash = trim((string) $storedHash);
+    if ($storedHash === '' || !is_string($inputOtp)) {
+        return false;
+    }
+    $computed = hashOTP($inputOtp);
+    return hash_equals($storedHash, $computed);
+}
+
+/**
+ * Tạo mã OTP ngẫu nhiên (CSPRNG)
  *
  * @param int $length Độ dài mã
  * @return string

@@ -193,45 +193,34 @@ if ($action === 'update_profile') {
         
         if ($isEmailChanged) {
             require_once __DIR__ . '/../config/smtp_config.php';
-            $otpCode = sprintf("%06d", mt_rand(1, 999999));
+            $otpCode = generateOTP(OTP_LENGTH);
             
-            $_SESSION['email_change_otp'] = $otpCode;
+            $_SESSION['email_change_otp_hash'] = hashOTP($otpCode);
+            $_SESSION['email_change_otp_expires'] = time() + (OTP_EXPIRY_MINUTES * 60);
+            $_SESSION['email_change_otp_attempts'] = 0;
             $_SESSION['email_change_new_email'] = $email;
             $_SESSION['show_email_otp_modal'] = true;
 
-            $subject = 'Mã xác thực đổi email - Axeron Sports';
-            $body = '
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                <div style="text-align: center; margin-bottom: 30px;">
-                    <img src="' . BASE_URL . '/assets/images/logo-axeron.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-                </div>
-                <div style="background: #f9f9f9; border-radius: 10px; padding: 30px; text-align: center;">
-                    <h2 style="color: #333; font-size: 20px; margin-bottom: 20px;">Xác thực thay đổi Email</h2>
-                    <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Bạn đang yêu cầu đổi email tài khoản. Mã xác thực của bạn là:</p>
-                    <div style="background: #BE1E2D; color: white; font-size: 32px; font-weight: bold; padding: 20px 40px; border-radius: 8px; letter-spacing: 8px; display: inline-block;">
-                        ' . $otpCode . '
-                    </div>
-                    <p style="color: #999; font-size: 12px; margin-top: 30px;">Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
-                </div>
-            </div>';
-
-            sendEmail($email, $subject, $body);
+            $fallbackSubject = 'Mã xác thực đổi email - Axeron Sport';
+            $fallbackBody = '<p>Mã xác thực đổi email của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+            sendMailHubTemplate($email, 'verify_email', ['otp' => $otpCode], 'vi', $fallbackSubject, $fallbackBody);
 
             // Gửi email cảnh báo bảo mật tới email cũ
-            $oldEmailSubject = 'Cảnh báo bảo mật: Yêu cầu thay đổi Email - Axeron Sports';
-            $oldEmailBody = '
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                <div style="text-align: center; margin-bottom: 30px;">
-                    <img src="' . BASE_URL . '/assets/images/logo-axeron.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-                </div>
-                <div style="background: #fff3f3; border: 1px solid #ffcdd2; border-radius: 10px; padding: 30px; text-align: center;">
-                    <h2 style="color: #d32f2f; font-size: 20px; margin-bottom: 20px;">Cảnh Báo Bảo Mật</h2>
-                    <p style="color: #333; font-size: 14px; margin-bottom: 20px;">Tài khoản của bạn đang yêu cầu đổi email sang <strong>' . htmlspecialchars($email) . '</strong>.</p>
-                    <p style="color: #666; font-size: 14px; margin-bottom: 10px;">Nếu bạn là người thực hiện, vui lòng kiểm tra hộp thư của email mới để lấy mã xác thực.</p>
-                    <p style="color: #d32f2f; font-size: 14px; font-weight: bold;">Nếu không phải bạn thực hiện, vui lòng liên hệ bộ phận hỗ trợ ngay lập tức để bảo vệ tài khoản.</p>
-                </div>
-            </div>';
-            sendEmail($currentEmail, $oldEmailSubject, $oldEmailBody);
+            $oldEmailSubject = 'Cảnh báo bảo mật: Yêu cầu thay đổi Email - Axeron Sport';
+            $oldEmailBody = '<p>Tài khoản của bạn đang yêu cầu đổi email sang <strong>' . htmlspecialchars($email) . '</strong>. Nếu không phải bạn thực hiện, vui lòng liên hệ hỗ trợ ngay.</p>';
+            sendMailHubTemplate(
+                $currentEmail,
+                'notification',
+                [
+                    'title' => 'Cảnh báo bảo mật: Yêu cầu thay đổi Email',
+                    'message' => "Tài khoản của bạn vừa có yêu cầu đổi email sang {$email}.\nNếu bạn là người thực hiện, vui lòng kiểm tra hộp thư email mới để lấy mã xác thực.\nNếu KHÔNG phải bạn thực hiện, vui lòng đổi mật khẩu và liên hệ hỗ trợ ngay lập tức.",
+                    'ctaUrl' => 'https://www.axeronsport.xyz/auth/account.php',
+                    'ctaLabel' => 'Kiểm tra tài khoản',
+                ],
+                'vi',
+                $oldEmailSubject,
+                $oldEmailBody
+            );
 
         } else {
             setFlash('success', 'Cập nhật thông tin thành công!');
@@ -247,20 +236,27 @@ if ($action === 'update_profile') {
 
 
 if ($action === 'verify_email_otp') {
-    $otp = $_POST['otp'] ?? '';
+    require_once __DIR__ . '/../config/smtp_config.php';
+    $otp = trim((string) ($_POST['otp'] ?? ''));
 
     if (!isset($_SESSION['email_change_otp_attempts'])) {
         $_SESSION['email_change_otp_attempts'] = 0;
     }
 
+    if (empty($_SESSION['email_change_otp_hash']) || empty($_SESSION['email_change_otp_expires']) || time() > (int) $_SESSION['email_change_otp_expires']) {
+        unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
+        setFlash('error', 'Mã xác thực đã hết hạn. Vui lòng thực hiện lại.');
+        axRedirect(BASE_URL . '/auth/account.php');
+    }
+
     if ($_SESSION['email_change_otp_attempts'] >= 5) {
-        unset($_SESSION['email_change_otp'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
+        unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
         error_log("SECURITY ALERT: Email change OTP brute-force locked for user ID: $userId from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
         setFlash('error', 'Bạn đã nhập sai mã xác thực quá 5 lần. Quá trình đổi email đã bị hủy.');
         axRedirect(BASE_URL . '/auth/account.php');
     }
 
-    if (isset($_SESSION['email_change_otp']) && $_SESSION['email_change_otp'] === $otp) {
+    if (verifyOTPHash($otp, $_SESSION['email_change_otp_hash'])) {
         $newEmail = $_SESSION['email_change_new_email'];
         
         $db->update("UPDATE users SET email = ?, updated_at = NOW() WHERE user_id = ?", [$newEmail, $userId]);
@@ -273,11 +269,17 @@ if ($action === 'verify_email_otp') {
         );
         loginUser($user);
         
-        unset($_SESSION['email_change_otp'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
+        unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
         setFlash('success', 'Đổi email thành công!');
         axRedirect(BASE_URL . '/auth/account.php');
     } else {
         $_SESSION['email_change_otp_attempts']++;
+        if ($_SESSION['email_change_otp_attempts'] >= 5) {
+            unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
+            error_log("SECURITY ALERT: Email change OTP brute-force locked (5th attempt) for user ID: $userId");
+            setFlash('error', 'Bạn đã nhập sai mã xác thực quá 5 lần. Quá trình đổi email đã bị hủy.');
+            axRedirect(BASE_URL . '/auth/account.php');
+        }
         $_SESSION['show_email_otp_modal'] = true; // Keep modal open
         $remaining = 5 - $_SESSION['email_change_otp_attempts'];
         setFlash('error', 'Mã xác thực không chính xác. Bạn còn ' . $remaining . ' lần thử.');
@@ -286,7 +288,7 @@ if ($action === 'verify_email_otp') {
 }
 
 if ($action === 'cancel_email_change') {
-    unset($_SESSION['email_change_otp'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
+    unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
     axRedirect(BASE_URL . '/auth/account.php');
 }
 

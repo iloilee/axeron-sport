@@ -499,9 +499,14 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
             </a>
             <?php endif; ?>
 
+            <!-- Language Toggle (VI / EN) -->
+            <button type="button" onclick="toggleLang()" data-lang-toggle aria-label="Chuyển ngôn ngữ sang Tiếng Anh" class="flex items-center justify-center px-2 py-1 rounded border border-outline-variant/60 text-xs font-bold tracking-wide hover:border-axeron-red hover:text-axeron-red transition-colors duration-200 focus:outline-none">
+                <span data-lang-badge>VI</span>
+            </button>
+
             <!-- Dark Mode Toggle (Global Icon) -->
-            <button onclick="toggleDarkMode()" aria-label="Toggle Dark Mode" class="hidden md:flex hover:text-axeron-red transition-colors duration-200 focus:outline-none items-center justify-center">
-                <span class="material-symbols-outlined text-[28px]" id="dark-mode-icon-header">dark_mode</span>
+            <button type="button" onclick="toggleDarkMode()" aria-label="Toggle Dark Mode" class="flex hover:text-axeron-red transition-colors duration-200 focus:outline-none items-center justify-center">
+                <span class="material-symbols-outlined text-[26px] md:text-[28px]" id="dark-mode-icon-header">dark_mode</span>
             </button>
 
             <!-- Shopping Cart -->
@@ -640,6 +645,15 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                 <span class="material-symbols-outlined text-lg">person_add</span> Đăng ký
             </a>
             <?php endif; ?>
+            <div class="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between gap-3">
+                <button type="button" onclick="toggleDarkMode()" class="flex items-center gap-2 py-2 text-sm text-gray-700 hover:text-axeron-red">
+                    <span class="material-symbols-outlined text-lg">contrast</span>
+                    <span>Giao diện Tối</span>
+                </button>
+                <button type="button" onclick="toggleLang()" data-lang-toggle class="px-2.5 py-1 rounded border border-gray-300 text-xs font-bold hover:border-axeron-red hover:text-axeron-red">
+                    <span data-lang-badge>VI</span>
+                </button>
+            </div>
         </div>
     </nav>
 </div>

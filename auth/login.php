@@ -4,6 +4,8 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/turnstile.php';
+require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Redirect if already logged in
 if (isLoggedIn()) {
@@ -18,9 +20,11 @@ unset($_SESSION['old_input']);
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Đăng Nhập - Axeron</title>
+    <title>Axeron Sport | Đăng Nhập</title>
+    <?= renderTurnstileScript() ?>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -66,11 +70,13 @@ unset($_SESSION['old_input']);
 </head>
 <body class="bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col">
     <!-- Header -->
-    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-surface-variant bg-surface flex justify-center items-center absolute top-0 z-10">
-                        <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
+    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-surface-variant bg-surface flex justify-between items-center absolute top-0 z-10">
+        <div class="w-20 hidden sm:block"></div>
+        <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
             <img src="<?= BASE_URL ?>/assets/images/logo-axeron.jpg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 rounded-lg object-cover">
             <span class="font-display-lg text-[#BE1E2D] uppercase tracking-tight text-xl md:text-2xl" style="font-family: 'Montserrat', sans-serif;">Axeron Sport</span>
         </a>
+        <?= renderAuthTopControls() ?>
     </header>
 
     <!-- Main Content -->
@@ -168,7 +174,7 @@ unset($_SESSION['old_input']);
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <span class="material-symbols-outlined text-outline">person</span>
                             </div>
-                            <input class="w-full pl-10 pr-4 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="email" name="email" placeholder="Nhập email" required type="email" value="<?= htmlspecialchars($old['email'] ?? $_POST['email'] ?? '') ?>"/>
+                            <input class="w-full pl-10 pr-4 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="email" name="email" placeholder="you@example.com" required type="email" value="<?= htmlspecialchars($old['email'] ?? $_POST['email'] ?? '') ?>"/>
                         </div>
                     </div>
 
@@ -179,10 +185,8 @@ unset($_SESSION['old_input']);
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <span class="material-symbols-outlined text-outline">lock</span>
                             </div>
-                            <input class="w-full pl-10 pr-10 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="password" name="password" placeholder="Nhập mật khẩu" required type="password" value="<?= htmlspecialchars($old['password'] ?? '') ?>"/>
-                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer text-outline hover:text-on-surface transition-colors" onclick="togglePasswordVisibility()">
-                                <span class="material-symbols-outlined" id="visibility-icon">visibility_off</span>
-                            </div>
+                            <input class="w-full pl-10 pr-10 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="password" name="password" placeholder="••••••••" required type="password" value="<?= htmlspecialchars($old['password'] ?? '') ?>"/>
+                            <?= renderPasswordToggleButton('password') ?>
                         </div>
                     </div>
 
@@ -198,6 +202,8 @@ unset($_SESSION['old_input']);
                             <a class="font-label-lg text-label-lg text-axeron-blue hover:text-secondary transition-colors" href="<?= BASE_URL ?>/auth/forgot-password.php">Quên mật khẩu?</a>
                         </div>
                     </div>
+
+                    <?= renderTurnstileWidget('login') ?>
 
                     <!-- Submit Button -->
                     <div>
@@ -245,19 +251,7 @@ unset($_SESSION['old_input']);
         </div>
     </main>
 
-    <script>
-        function togglePasswordVisibility() {
-            const passwordInput = document.getElementById('password');
-            const icon = document.getElementById('visibility-icon');
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                icon.textContent = 'visibility';
-            } else {
-                passwordInput.type = 'password';
-                icon.textContent = 'visibility_off';
-            }
-        }
-    </script>
+    <?= renderAuthFooterScripts() ?>
 </body>
 </html>
 

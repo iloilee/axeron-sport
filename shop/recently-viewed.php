@@ -37,10 +37,11 @@ $products = $db->select("
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <meta name="csrf-token" content="<?= htmlspecialchars(generateCsrfToken()) ?>">
-    <title>Sản phẩm đã xem - Axeron</title>
+    <title>Axeron Sport | Sản phẩm đã xem</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/output.css?v=<?= filemtime(__DIR__ . '/../assets/css/output.css') ?>">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>

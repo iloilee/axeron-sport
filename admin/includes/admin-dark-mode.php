@@ -1,8 +1,7 @@
 <script>
-    // Admin Dark Mode Sync Init (runs before body paint to prevent FOUC)
+    // Admin Dark Mode Sync Init (runs before body paint to prevent FOUC, default: Dark)
     (function () {
-        const isDark = localStorage.getItem('theme') === 'dark' ||
-            (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const isDark = localStorage.getItem('theme') !== 'light';
 
         if (isDark) {
             document.documentElement.classList.add('dark');
@@ -460,8 +459,7 @@
 
     window.addEventListener('storage', function (e) {
         if (e.key === 'theme') {
-            const isDark = e.newValue === 'dark' ||
-                (!e.newValue && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            const isDark = e.newValue !== 'light';
             document.documentElement.classList.toggle('dark', isDark);
             document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
             window.updateAdminDarkModeUI(isDark);

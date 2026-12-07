@@ -9,9 +9,10 @@ require_once __DIR__ . '/config/session.php';
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Hướng dẫn xóa dữ liệu cá nhân - Axeron Sport</title>
+    <title>Axeron Sport | Hướng dẫn xóa dữ liệu cá nhân</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>

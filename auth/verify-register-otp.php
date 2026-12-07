@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Redirect if already logged in
 if (isLoggedIn()) {
@@ -25,9 +26,10 @@ $flash = getFlash();
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Xác Thực OTP - Axeron</title>
+    <title>Axeron Sport | Xác Thực OTP</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -43,11 +45,13 @@ $flash = getFlash();
 </head>
 <body class="bg-[#fcf9f8] text-[#1b1c1c] font-body-md antialiased min-h-screen flex flex-col" style="font-family: 'Noto Sans', sans-serif;">
     <!-- Header -->
-    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-center items-center absolute top-0 z-10">
+    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-between items-center absolute top-0 z-10">
+        <div class="w-20 hidden sm:block"></div>
         <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
             <img src="<?= BASE_URL ?>/assets/images/logo-axeron.jpg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 rounded-lg object-cover">
             <span class="font-display-lg text-[#BE1E2D] uppercase tracking-tight text-xl md:text-2xl" style="font-family: 'Montserrat', sans-serif;">Axeron Sport</span>
         </a>
+        <?= renderAuthTopControls() ?>
     </header>
 
     <!-- Main Content -->
@@ -68,6 +72,7 @@ $flash = getFlash();
 
             <form method="POST" action="<?= BASE_URL ?>/api/auth-handler.php" class="space-y-5 sm:space-y-6">
                 <input type="hidden" name="action" value="verify_register_otp">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                 <input type="hidden" name="reset_token" value="<?= htmlspecialchars($resetToken) ?>">
 
                 <!-- OTP Input -->
@@ -79,7 +84,7 @@ $flash = getFlash();
                         </div>
                         <input class="w-full pl-10 sm:pl-11 pr-3 sm:pr-4 py-3 sm:py-3.5 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all text-center text-xl sm:text-2xl tracking-[0.5em] sm:tracking-[1em] otp-input font-bold" id="otp" name="otp" placeholder="------" required type="text" maxlength="6" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}"/>
                     </div>
-                    <p class="mt-2 text-xs text-center text-[#8f6f6e]">Mã có hiệu lực trong <span id="otp-timer" class="font-bold text-[#BE1E2D]">05:00</span></p>
+                    <p class="mt-2 text-xs text-center text-[#8f6f6e]">Mã có hiệu lực trong <span id="otp-timer" class="font-bold text-[#BE1E2D]">10:00</span></p>
                 </div>
 
                 <!-- Submit Button -->
@@ -90,12 +95,17 @@ $flash = getFlash();
             </form>
 
             <div class="mt-6 text-center">
-                <p class="text-[#5b403f] text-sm">
-                    Không nhận được mã?
-                    <a href="<?= BASE_URL ?>/auth/login.php" class="text-[#BE1E2D] hover:text-[#98001b] transition-colors font-semibold ml-1">
-                        Gửi lại
-                    </a>
-                </p>
+                <form method="POST" action="<?= BASE_URL ?>/api/auth-handler.php" class="inline">
+                    <input type="hidden" name="action" value="resend_register_otp">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                    <input type="hidden" name="email" value="<?= htmlspecialchars($resetEmail) ?>">
+                    <p class="text-[#5b403f] text-sm">
+                        Không nhận được mã?
+                        <button type="submit" id="resend-otp-btn" disabled class="text-[#BE1E2D] hover:text-[#98001b] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-semibold ml-1">
+                            Gửi lại mã (<span id="resend-cooldown">60</span>s)
+                        </button>
+                    </p>
+                </form>
             </div>
 
             <div class="mt-6 text-center pt-6 border-t border-[#f0eded]">
@@ -156,9 +166,26 @@ $flash = getFlash();
             }, 3000);
             <?php endif; ?>
 
-            // Countdown Timer
-            let timeLeft = 300; // 5 minutes in seconds
+            // Countdown Timer (10 minutes)
+            let timeLeft = 600;
             const timerElement = document.getElementById('otp-timer');
+
+            // 60s Resend Cooldown
+            let resendLeft = 60;
+            const resendBtn = document.getElementById('resend-otp-btn');
+            const resendCooldownEl = document.getElementById('resend-cooldown');
+            if (resendBtn && resendCooldownEl) {
+                const resendInterval = setInterval(() => {
+                    resendLeft--;
+                    if (resendLeft <= 0) {
+                        clearInterval(resendInterval);
+                        resendBtn.disabled = false;
+                        resendBtn.textContent = (window.AxeronI18n && window.AxeronI18n.getLang() === 'en') ? 'Resend code' : 'Gửi lại mã';
+                    } else {
+                        resendCooldownEl.textContent = resendLeft;
+                    }
+                }, 1000);
+            }
             
             const timerInterval = setInterval(() => {
                 timeLeft--;
@@ -177,5 +204,6 @@ $flash = getFlash();
             }, 1000);
         });
     </script>
+    <?= renderAuthFooterScripts() ?>
 </body>
 </html>

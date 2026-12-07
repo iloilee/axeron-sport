@@ -4,6 +4,8 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/turnstile.php';
+require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Check for flash messages
 $flash = getFlash();
@@ -31,9 +33,11 @@ if (!empty($_SESSION['register_redirect'])) {
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Đăng Ký - Axeron</title>
+    <title>Axeron Sport | Đăng Ký</title>
+    <?= renderTurnstileScript() ?>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -77,11 +81,13 @@ if (!empty($_SESSION['register_redirect'])) {
     <?php include __DIR__ . '/../includes/dark-mode.php'; ?>
 </head>
 <body class="bg-[#fcf9f8] text-[#1b1c1c] font-body-md antialiased min-h-screen flex flex-col" style="font-family: 'Noto Sans', sans-serif;">
-    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-center items-center absolute top-0 z-10">
+    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-between items-center absolute top-0 z-10">
+        <div class="w-20 hidden sm:block"></div>
         <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
             <img src="<?= BASE_URL ?>/assets/images/logo-axeron.jpg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 rounded-lg object-cover">
             <span class="font-display-lg text-[#BE1E2D] uppercase tracking-tight text-xl md:text-2xl" style="font-family: 'Montserrat', sans-serif;">Axeron Sport</span>
         </a>
+        <?= renderAuthTopControls() ?>
     </header>
 
     <!-- Main Content -->
@@ -134,7 +140,7 @@ if (!empty($_SESSION['register_redirect'])) {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">badge</span>
                         </div>
-                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="full_name" name="full_name" placeholder="Nhập họ và tên" required type="text" value="<?= htmlspecialchars($old['full_name'] ?? $_POST['full_name'] ?? '') ?>"/>
+                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="full_name" name="full_name" placeholder="Your name" required type="text" value="<?= htmlspecialchars($old['full_name'] ?? $_POST['full_name'] ?? '') ?>"/>
                     </div>
                 </div>
 
@@ -145,7 +151,7 @@ if (!empty($_SESSION['register_redirect'])) {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">mail</span>
                         </div>
-                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="email" name="email" placeholder="Nhập email" required type="email" value="<?= htmlspecialchars($old['email'] ?? $_POST['email'] ?? '') ?>"/>
+                        <input class="w-full pl-11 pr-4 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="email" name="email" placeholder="you@example.com" required type="email" value="<?= htmlspecialchars($old['email'] ?? $_POST['email'] ?? '') ?>"/>
                     </div>
                 </div>
 
@@ -167,10 +173,8 @@ if (!empty($_SESSION['register_redirect'])) {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="password" name="password" placeholder="Ít nhất 8 ký tự" required type="password" minlength="8"/>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility()">
-                            <span class="material-symbols-outlined" id="visibility-icon">visibility_off</span>
-                        </div>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="password" name="password" placeholder="••••••••" required type="password" minlength="8"/>
+                        <?= renderPasswordToggleButton('password') ?>
                     </div>
                     <!-- Password Requirements -->
                     <div id="password-requirements" class="mt-2 p-3 bg-[#fcf9f8] rounded-xl border border-[#e3bebb] text-sm" style="display:none;">
@@ -203,10 +207,8 @@ if (!empty($_SESSION['register_redirect'])) {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="Nhập lại mật khẩu" required type="password"/>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="toggleConfirmPasswordVisibility()">
-                            <span class="material-symbols-outlined" id="confirm-visibility-icon">visibility_off</span>
-                        </div>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="••••••••" required type="password"/>
+                        <?= renderPasswordToggleButton('confirm_password') ?>
                     </div>
                 </div>
 
@@ -217,6 +219,8 @@ if (!empty($_SESSION['register_redirect'])) {
                         Tôi đồng ý với <a class="text-[#2979FF] hover:underline font-medium" href="<?= BASE_URL ?>/policies/privacy-policy.php">Chính sách bảo mật</a> và <a class="text-[#2979FF] hover:underline font-medium" href="<?= BASE_URL ?>/policies/purchase-policy.php">Điều khoản dịch vụ</a> của Axeron.
                     </label>
                 </div>
+
+                <?= renderTurnstileWidget('register') ?>
 
                 <!-- Submit Button -->
                 <button class="w-full flex justify-center items-center py-4 px-4 border border-transparent rounded-xl shadow-md text-sm font-bold uppercase tracking-wide text-white bg-[#BE1E2D] hover:bg-[#98001b] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#BE1E2D] transition-all duration-200 active:scale-95 group" type="submit" style="font-family: 'Montserrat', sans-serif;">
@@ -307,29 +311,6 @@ if (!empty($_SESSION['register_redirect'])) {
             showToast(<?= json_encode($flash['message']) ?>, <?= json_encode($flash['type']) ?>);
         });
         <?php endif; ?>
-        function togglePasswordVisibility() {
-            const passwordInput = document.getElementById('password');
-            const icon = document.getElementById('visibility-icon');
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                icon.textContent = 'visibility';
-            } else {
-                passwordInput.type = 'password';
-                icon.textContent = 'visibility_off';
-            }
-        }
-
-        function toggleConfirmPasswordVisibility() {
-            const passwordInput = document.getElementById('confirm_password');
-            const icon = document.getElementById('confirm-visibility-icon');
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                icon.textContent = 'visibility';
-            } else {
-                passwordInput.type = 'password';
-                icon.textContent = 'visibility_off';
-            }
-        }
 
         // Real-time password requirements check
         const passwordInput = document.getElementById('password');
@@ -424,5 +405,6 @@ if (!empty($_SESSION['register_redirect'])) {
             }
         });
     </script>
+    <?= renderAuthFooterScripts() ?>
 </body>
 </html>

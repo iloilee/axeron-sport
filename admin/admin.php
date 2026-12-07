@@ -284,6 +284,7 @@ if ($action === 'dashboard') {
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <?php
@@ -302,7 +303,7 @@ if ($action === 'dashboard') {
         $adminSiteFavicon = (defined('BASE_URL') ? BASE_URL : '') . (strpos($adminSiteFavicon, '/') === 0 ? '' : '/') . $adminSiteFavicon;
     }
     ?>
-    <title>Admin - <?= $pageTitle ?> | <?= htmlspecialchars($adminSettings['site_name'] ?? 'Axeron Sport') ?></title>
+    <title><?= htmlspecialchars($adminSettings['site_name'] ?? 'Axeron Sport') ?> | Admin - <?= $pageTitle ?></title>
     <link rel="icon" type="image/jpeg" href="<?= htmlspecialchars($adminSiteFavicon) ?>" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -592,6 +593,9 @@ if ($action === 'dashboard') {
                     </div>
                 </div>
                 <div class="flex items-center gap-4">
+                    <button type="button" onclick="toggleLang()" data-lang-toggle aria-label="Chuyển ngôn ngữ sang Tiếng Anh" class="px-2.5 py-1 rounded-lg border border-gray-300 text-xs font-bold tracking-wide text-gray-600 hover:border-axeron-red hover:text-axeron-red transition-colors">
+                        <span data-lang-badge>VI</span>
+                    </button>
                     <button type="button" onclick="toggleAdminDarkMode()" id="admin-dark-btn-header" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-axeron-red transition-colors flex items-center justify-center" aria-label="Chuyển giao diện Sáng/Tối" title="Chuyển sang giao diện Tối">
                         <span class="material-symbols-outlined text-[22px]" id="admin-dark-icon-header">dark_mode</span>
                     </button>
@@ -1353,5 +1357,6 @@ if ($action === 'dashboard') {
             });
         }
     </script>
+    <script src="<?= BASE_URL ?>/js/i18n.js?v=<?= filemtime(__DIR__ . '/../js/i18n.js') ?>"></script>
 </body>
 </html>

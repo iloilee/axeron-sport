@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
-$pageTitle = 'Dự án Sân Vận Động - Axeron';
+$pageTitle = 'Dự án Sân Vận Động';
 require_once __DIR__ . '/../includes/head.php';
 ?>
 <?php include __DIR__ . '/../includes/header.php'; ?>

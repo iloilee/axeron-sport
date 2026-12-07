@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Redirect if already logged in
 if (isLoggedIn()) {
@@ -26,9 +27,10 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Đặt Lại Mật Khẩu - Axeron</title>
+    <title>Axeron Sport | Đặt Lại Mật Khẩu</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -43,11 +45,13 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
 </head>
 <body class="bg-[#fcf9f8] text-[#1b1c1c] font-body-md antialiased min-h-screen flex flex-col" style="font-family: 'Noto Sans', sans-serif;">
     <!-- Header -->
-    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-center items-center absolute top-0 z-10">
+    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-between items-center absolute top-0 z-10">
+        <div class="w-20 hidden sm:block"></div>
         <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
             <img src="<?= BASE_URL ?>/assets/images/logo-axeron.jpg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 rounded-lg object-cover">
             <span class="font-display-lg text-[#BE1E2D] uppercase tracking-tight text-xl md:text-2xl" style="font-family: 'Montserrat', sans-serif;">Axeron Sport</span>
         </a>
+        <?= renderAuthTopControls() ?>
     </header>
 
     <!-- Main Content -->
@@ -77,6 +81,7 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
 
             <form method="POST" action="<?= BASE_URL ?>/api/auth-handler.php" class="space-y-5 sm:space-y-6">
                 <input type="hidden" name="action" value="reset_password">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                 <input type="hidden" name="reset_token" value="<?= htmlspecialchars($_SESSION['reset_token'] ?? '') ?>">
 
                 <!-- New Password Input -->
@@ -86,10 +91,8 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="new_password" name="new_password" placeholder="Nhập mật khẩu mới" required type="password" minlength="8"/>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility('new_password', 'toggle-new-password-icon')">
-                            <span class="material-symbols-outlined" id="toggle-new-password-icon">visibility_off</span>
-                        </div>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="new_password" name="new_password" placeholder="••••••••" required type="password" minlength="8"/>
+                        <?= renderPasswordToggleButton('new_password') ?>
                     </div>
                     <!-- Password Requirements -->
                     <div id="password-requirements" class="mt-2 p-3 bg-[#fcf9f8] rounded-xl border border-[#e3bebb] text-sm" style="display:none;">
@@ -122,10 +125,8 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="Nhập lại mật khẩu mới" required type="password" minlength="8"/>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility('confirm_password', 'toggle-confirm-password-icon')">
-                            <span class="material-symbols-outlined" id="toggle-confirm-password-icon">visibility_off</span>
-                        </div>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="••••••••" required type="password" minlength="8"/>
+                        <?= renderPasswordToggleButton('confirm_password') ?>
                     </div>
                     <p class="mt-2 text-xs text-[#8f6f6e]">Nhập lại mật khẩu để xác nhận</p>
                 </div>
@@ -147,18 +148,6 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
     </main>
 
     <script>
-        function togglePasswordVisibility(inputId, iconId) {
-            const passwordInput = document.getElementById(inputId);
-            const icon = document.getElementById(iconId);
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                icon.textContent = 'visibility';
-            } else {
-                passwordInput.type = 'password';
-                icon.textContent = 'visibility_off';
-            }
-        }
-
         // Real-time password requirements check
         const newPasswordInput = document.getElementById('new_password');
         const reqBox = document.getElementById('password-requirements');
@@ -230,5 +219,6 @@ $user = $db->selectOne("SELECT full_name, email FROM users WHERE user_id = ?", [
             }
         });
     </script>
+    <?= renderAuthFooterScripts() ?>
 </body>
 </html>

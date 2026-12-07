@@ -1,6 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/config/session.php';
-$pageTitle = 'Về Axeron - Axeron Sport';
+$pageTitle = 'Về Axeron';
 require_once dirname(__DIR__) . '/includes/head.php';
 require_once dirname(__DIR__) . '/includes/header.php';
 ?>

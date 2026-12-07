@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <?php 
-$pageTitle = 'Tra cứu đơn hàng - Axeron Sport'; 
+$pageTitle = 'Tra cứu đơn hàng'; 
 require_once __DIR__ . '/../includes/head.php'; 
 ?>
 <div class="flex flex-col min-h-screen w-full bg-surface">

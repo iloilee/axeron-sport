@@ -327,12 +327,24 @@ function openUserModal(userId = null) {
                     <h4 class="font-semibold text-gray-700 mb-3">Đổi mật khẩu (tùy chọn)</h4>
                     <div class="space-y-3">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Mật khẩu mới</label>
-                            <input type="password" id="admin_password" name="new_password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none" placeholder="Để trống nếu không đổi">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Mật khẩu mới <span class="text-xs font-normal text-gray-500">(để trống nếu không đổi)</span></label>
+                            <div class="relative">
+                                <input type="password" id="admin_password" name="new_password" class="w-full px-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none" placeholder="••••••••">
+                                <button type="button" data-pw-toggle aria-pressed="false" aria-label="Hiện mật khẩu" onclick="toggleAxeronPassword(this, 'admin_password')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-800">
+                                    <svg class="pw-eye-open hidden w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <svg class="pw-eye-closed w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Xác nhận mật khẩu mới</label>
-                            <input type="password" name="confirm_password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none" placeholder="Nhập lại mật khẩu mới">
+                            <div class="relative">
+                                <input type="password" id="admin_confirm_password" name="confirm_password" class="w-full px-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none" placeholder="••••••••">
+                                <button type="button" data-pw-toggle aria-pressed="false" aria-label="Hiện mật khẩu" onclick="toggleAxeronPassword(this, 'admin_confirm_password')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-800">
+                                    <svg class="pw-eye-open hidden w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <svg class="pw-eye-closed w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+                                </button>
+                            </div>
                         </div>
                         <div id="password-requirements" class="mt-2 p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm" style="display:none;">
                             <p class="font-semibold text-sm text-gray-700 mb-1.5">Mật khẩu phải có:</p>
@@ -355,7 +367,13 @@ function openUserModal(userId = null) {
         passwordSection = `
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Mật khẩu *</label>
-                <input type="password" id="admin_password" name="password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
+                <div class="relative">
+                    <input type="password" id="admin_password" name="password" required placeholder="••••••••" class="w-full px-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
+                    <button type="button" data-pw-toggle aria-pressed="false" aria-label="Hiện mật khẩu" onclick="toggleAxeronPassword(this, 'admin_password')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-800">
+                        <svg class="pw-eye-open hidden w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="pw-eye-closed w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+                    </button>
+                </div>
                 <div id="password-requirements" class="mt-2 p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm" style="display:none;">
                     <p class="font-semibold text-sm text-gray-700 mb-1.5">Mật khẩu phải có:</p>
                     <ul class="space-y-1">
@@ -383,12 +401,12 @@ function openUserModal(userId = null) {
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Họ và tên *</label>
-                    <input type="text" name="full_name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
+                    <input type="text" name="full_name" required placeholder="Your name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Email *</label>
-                    <input type="email" name="email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
+                    <input type="email" name="email" required placeholder="you@example.com" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none">
                 </div>
 
                 <div>

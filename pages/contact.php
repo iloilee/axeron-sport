@@ -1,6 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/config/session.php';
-$pageTitle = 'Liên hệ - Axeron Sport';
+$pageTitle = 'Liên hệ';
 
 $successMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -112,7 +112,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         <div class="space-y-2">
                             <label class="font-label-lg text-label-lg text-on-surface block" for="fullname">Họ và tên *</label>
                             <input class="w-full border border-surface-dim rounded-lg px-4 py-3 bg-surface focus:bg-white focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-all font-body-md"
-                                id="fullname" name="fullname" placeholder="Nhập họ và tên của bạn" required="" type="text" />
+                                id="fullname" name="fullname" placeholder="Your name" required="" type="text" />
                         </div>
                         <div class="space-y-2">
                             <label class="font-label-lg text-label-lg text-on-surface block" for="phone">Số điện thoại *</label>
@@ -121,9 +121,9 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         </div>
                     </div>
                     <div class="space-y-2">
-                        <label class="font-label-lg text-label-lg text-on-surface block" for="email">Email</label>
+                        <label class="font-label-lg text-label-lg text-on-surface block" for="email">Email <span class="text-xs font-normal text-outline">(không bắt buộc)</span></label>
                         <input class="w-full border border-surface-dim rounded-lg px-4 py-3 bg-surface focus:bg-white focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-all font-body-md"
-                            id="email" name="email" placeholder="Nhập địa chỉ email (không bắt buộc)" type="email" />
+                            id="email" name="email" placeholder="you@example.com" type="email" />
                     </div>
                     <div class="space-y-2">
                         <label class="font-label-lg text-label-lg text-on-surface block" for="subject">Chủ đề *</label>

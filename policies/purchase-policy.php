@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/session.php';
-$pageTitle = 'Chính sách mua hàng - Axeron Sport';
+$pageTitle = 'Chính sách mua hàng';
 require_once __DIR__ . '/../includes/head.php';
 require_once __DIR__ . '/../includes/header.php';
 ?>

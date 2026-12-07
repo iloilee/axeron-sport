@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 
 <html lang="vi"><head>
+<?php include __DIR__ . '/../includes/theme-init.php'; ?>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Axeron ra mắt công nghệ đệm Aero-Foam mới - Axeron Sport</title>
+<title>Axeron Sport | Axeron ra mắt công nghệ đệm Aero-Foam mới</title>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&amp;family=Noto+Sans:ital,wght@0,100..900;1,100..900&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>

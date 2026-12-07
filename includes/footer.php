@@ -574,5 +574,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 </script>
 
+<script src="<?= BASE_URL ?>/js/i18n.js?v=<?= filemtime(__DIR__ . '/../js/i18n.js') ?>"></script>
 <?php require_once __DIR__ . '/back-to-top.php'; ?>
 <?php require_once __DIR__ . '/mobile-nav.php'; ?>

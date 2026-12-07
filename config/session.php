@@ -113,6 +113,43 @@ function loginUser($user) {
     $_SESSION['role'] = $user['role_name'] ?? 'customer';
     $_SESSION['avatar_url'] = $user['avatar_url'] ?? '';
     $_SESSION['login_time'] = time();
+
+    if (isset($user['session_version'])) {
+        $_SESSION['session_version'] = (int) $user['session_version'];
+    } else {
+        try {
+            $db = Database::getInstance();
+            $row = $db->selectOne("SELECT session_version FROM users WHERE user_id = ?", [$user['user_id']]);
+            $_SESSION['session_version'] = isset($row['session_version']) ? (int) $row['session_version'] : 1;
+        } catch (Exception $e) {
+            $_SESSION['session_version'] = 1;
+        }
+    }
+}
+
+/**
+ * Cập nhật mật khẩu, tăng session_version và thu hồi remember_token để vô hiệu hóa toàn bộ phiên cũ
+ */
+function updatePasswordAndRevokeSessions($userId, $newPasswordHash, $keepCurrentSession = false) {
+    $db = Database::getInstance();
+    try {
+        $db->update(
+            "UPDATE users SET password_hash = ?, session_version = session_version + 1, remember_token = NULL, updated_at = NOW() WHERE user_id = ?",
+            [$newPasswordHash, $userId]
+        );
+        if ($keepCurrentSession) {
+            $row = $db->selectOne("SELECT session_version FROM users WHERE user_id = ?", [$userId]);
+            if ($row && isset($row['session_version'])) {
+                $_SESSION['session_version'] = (int) $row['session_version'];
+            }
+        }
+    } catch (Exception $e) {
+        // Fallback nếu DB chưa chạy migration thêm cột session_version
+        $db->update(
+            "UPDATE users SET password_hash = ?, remember_token = NULL, updated_at = NOW() WHERE user_id = ?",
+            [$newPasswordHash, $userId]
+        );
+    }
 }
 
 function logoutUser() {
@@ -350,11 +387,25 @@ function checkAccountStatus() {
         $db = Database::getInstance();
         $userId = getUserId();
         
-        $user = $db->selectOne("SELECT is_active FROM users WHERE user_id = ?", [$userId]);
+        try {
+            $user = $db->selectOne("SELECT is_active, session_version FROM users WHERE user_id = ?", [$userId]);
+        } catch (Exception $colErr) {
+            $user = $db->selectOne("SELECT is_active FROM users WHERE user_id = ?", [$userId]);
+        }
         
-        if (!$user || $user['is_active'] == 0) {
+        $versionMismatch = false;
+        if ($user && isset($user['session_version'], $_SESSION['session_version'])) {
+            $versionMismatch = ((int) $user['session_version'] !== (int) $_SESSION['session_version']);
+        }
+
+        if (!$user || $user['is_active'] == 0 || $versionMismatch) {
             logoutUser();
-            setFlash('error', 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
+            setFlash(
+                'error',
+                $versionMismatch
+                    ? 'Phiên đăng nhập đã hết hạn do mật khẩu vừa được thay đổi. Vui lòng đăng nhập lại.'
+                    : 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.'
+            );
             
             // Bỏ qua redirect nếu đang ở trang auth hoặc request AJAX (để frontend tự handle nếu là API JSON)
             $isAjax = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') 

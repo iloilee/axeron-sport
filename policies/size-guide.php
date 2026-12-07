@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/session.php';
-$pageTitle = 'Hướng dẫn chọn size - Axeron Sport';
+$pageTitle = 'Hướng dẫn chọn size';
 require_once __DIR__ . '/../includes/head.php';
 require_once __DIR__ . '/../includes/header.php';
 ?>

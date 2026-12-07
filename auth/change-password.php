@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Require login to access
 requireLogin();
@@ -45,9 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$user || !password_verify($currentPassword, $user['password_hash'])) {
             $error = 'Mật khẩu hiện tại không đúng';
         } else {
-            // Cập nhật mật khẩu mới
+            // Cập nhật mật khẩu mới và thu hồi toàn bộ phiên đăng nhập khác
             $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-            $db->update("UPDATE users SET password_hash = ?, updated_at = NOW() WHERE user_id = ?", [$newHash, $userId]);
+            updatePasswordAndRevokeSessions($userId, $newHash, true);
 
             $success = 'Đổi mật khẩu thành công!';
             // Clear form on success
@@ -63,9 +64,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Đổi Mật Khẩu - Axeron</title>
+    <title>Axeron Sport | Đổi Mật Khẩu</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -80,11 +82,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="bg-[#fcf9f8] text-[#1b1c1c] font-body-md antialiased min-h-screen flex flex-col" style="font-family: 'Noto Sans', sans-serif;">
     <!-- Header -->
-    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-center items-center absolute top-0 z-10">
+    <header class="w-full py-4 px-margin-mobile md:px-margin-desktop border-b border-[#e5e2e1] bg-[#fcf9f8] flex justify-between items-center absolute top-0 z-10">
+        <div class="w-20 hidden sm:block"></div>
         <a class="flex items-center gap-2 flex-shrink-0" href="<?= BASE_URL ?>/">
             <img src="<?= BASE_URL ?>/assets/images/logo-axeron.jpg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 rounded-lg object-cover">
             <span class="font-display-lg text-[#BE1E2D] uppercase tracking-tight text-xl md:text-2xl" style="font-family: 'Montserrat', sans-serif;">Axeron Sport</span>
         </a>
+        <?= renderAuthTopControls() ?>
     </header>
 
     <!-- Main Content -->
@@ -133,10 +137,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="current_password" name="current_password" placeholder="Nhập mật khẩu hiện tại" required type="password"/>
-                        <button class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility('current_password', 'icon_current')" type="button">
-                            <span class="material-symbols-outlined" id="icon_current">visibility_off</span>
-                        </button>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="current_password" name="current_password" placeholder="••••••••" required type="password"/>
+                        <?= renderPasswordToggleButton('current_password') ?>
                     </div>
                 </div>
 
@@ -147,10 +149,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="new_password" name="new_password" placeholder="Nhập mật khẩu mới" required type="password" minlength="8"/>
-                        <button class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility('new_password', 'icon_new')" type="button">
-                            <span class="material-symbols-outlined" id="icon_new">visibility_off</span>
-                        </button>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="new_password" name="new_password" placeholder="••••••••" required type="password" minlength="8"/>
+                        <?= renderPasswordToggleButton('new_password') ?>
                     </div>
                     <p class="mt-2 text-xs text-[#8f6f6e] flex items-center gap-1">
                         <span class="material-symbols-outlined text-[14px]">info</span>
@@ -165,10 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <span class="material-symbols-outlined text-[#8f6f6e] text-[20px]">lock</span>
                         </div>
-                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="Nhập lại mật khẩu mới" required type="password"/>
-                        <button class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#8f6f6e] hover:text-[#1b1c1c] transition-colors" onclick="togglePasswordVisibility('confirm_password', 'icon_confirm')" type="button">
-                            <span class="material-symbols-outlined" id="icon_confirm">visibility_off</span>
-                        </button>
+                        <input class="w-full pl-11 pr-10 py-3 border border-[#e3bebb] rounded-xl bg-[#fcf9f8] text-[#1b1c1c] focus:outline-none focus:ring-2 focus:ring-[#BE1E2D] focus:border-transparent transition-all" id="confirm_password" name="confirm_password" placeholder="••••••••" required type="password"/>
+                        <?= renderPasswordToggleButton('confirm_password') ?>
                     </div>
                 </div>
 
@@ -201,19 +199,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </main>
 
     <script>
-    function togglePasswordVisibility(inputId, iconId) {
-        const input = document.getElementById(inputId);
-        const icon = document.getElementById(iconId);
-
-        if (input.type === "password") {
-            input.type = "text";
-            icon.textContent = "visibility";
-        } else {
-            input.type = "password";
-            icon.textContent = "visibility_off";
-        }
-    }
-
     // Password strength indicator
     const newPasswordInput = document.getElementById('new_password');
     const strengthDiv = document.getElementById('password-strength');
@@ -307,5 +292,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         });
     }
     </script>
+    <?= renderAuthFooterScripts() ?>
 </body>
 </html>

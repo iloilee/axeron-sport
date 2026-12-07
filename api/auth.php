@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/turnstile.php';
 
 $input = json_decode(file_get_contents('php://input'), true);
 
@@ -45,6 +46,12 @@ switch ($action) {
  * Đăng nhập AJAX
  */
 function ajaxLogin($input) {
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'login', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        echo json_encode(['success' => false, 'message' => $ts['error']]);
+        return;
+    }
+
     $email = sanitize($input['email'] ?? '');
     $password = $input['password'] ?? '';
 
@@ -132,6 +139,12 @@ function ajaxLogin($input) {
  * Đăng ký AJAX
  */
 function ajaxRegister($input) {
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'register', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        echo json_encode(['success' => false, 'message' => $ts['error']]);
+        return;
+    }
+
     $fullName = sanitize($input['full_name'] ?? '');
     $email = sanitize($input['email'] ?? '');
     $phone = sanitize($input['phone'] ?? '');
@@ -193,36 +206,22 @@ function ajaxRegister($input) {
     require_once __DIR__ . '/../config/smtp_config.php';
     
     $otpCode = generateOTP(OTP_LENGTH);
+    $otpHash = hashOTP($otpCode);
     $resetToken = generateResetToken();
     $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
 
     $db->insert(
         "INSERT INTO password_resets (user_id, email, reset_token, otp_code, expires_at, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
-        [$userId, $email, $resetToken, $otpCode, $expiresAt, $ipAddress]
+        [$userId, $email, $resetToken, $otpHash, $expiresAt, $ipAddress]
     );
 
     $_SESSION['reg_reset_token'] = $resetToken;
     $_SESSION['reg_email'] = $email;
 
-    $subject = 'Mã xác thực đăng ký tài khoản - Axeron Sports';
-    $body = '
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <img src="' . BASE_URL . '/assets/images/logo-axeron.jpg" alt="Axeron Sports" style="max-height: 40px; margin: 0 auto; display: block;">
-        </div>
-        <div style="background: #f9f9f9; border-radius: 10px; padding: 30px; text-align: center;">
-            <h2 style="color: #333; font-size: 20px; margin-bottom: 20px;">Xác thực tài khoản</h2>
-            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Xin chào ' . htmlspecialchars($fullName) . ',</p>
-            <p style="color: #666; font-size: 14px; margin-bottom: 30px;">Mã xác thực của bạn là:</p>
-            <div style="background: #BE1E2D; color: white; font-size: 32px; font-weight: bold; padding: 20px 40px; border-radius: 8px; letter-spacing: 8px; display: inline-block;">
-                ' . $otpCode . '
-            </div>
-            <p style="color: #999; font-size: 12px; margin-top: 30px;">Mã này sẽ hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút.<br>Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
-        </div>
-    </div>';
-
-    sendEmail($email, $subject, $body);
+    $subject = 'Mã xác thực đăng ký tài khoản - Axeron Sport';
+    $fallbackBody = '<p>Xin chào ' . htmlspecialchars($fullName) . ', mã xác thực đăng ký của bạn là: <strong>' . htmlspecialchars($otpCode) . '</strong> (hết hạn sau ' . OTP_EXPIRY_MINUTES . ' phút).</p>';
+    sendMailHubTemplate($email, 'verify_email', ['otp' => $otpCode], 'vi', $subject, $fallbackBody);
 
     echo json_encode([
         'success' => true,

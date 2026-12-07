@@ -1,6 +1,6 @@
 <script>
-    // Global Dark Mode Init
-    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    // Global Dark Mode Init (Default: Dark)
+    if (localStorage.getItem('theme') !== 'light') {
         document.documentElement.classList.add('dark');
     } else {
         document.documentElement.classList.remove('dark');

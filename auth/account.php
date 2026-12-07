@@ -40,9 +40,10 @@ $flash = getFlash();
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tài Khoản - Axeron Sport</title>
+    <title>Axeron Sport | Tài Khoản</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -164,14 +165,14 @@ $flash = getFlash();
                     <!-- Họ và tên -->
                     <div class="flex flex-col gap-2">
                         <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="full_name">Họ và Tên</label>
-                        <input type="text" id="full_name" name="full_name" value="<?= htmlspecialchars($user['full_name'] ?? '') ?>" required minlength="2" maxlength="100" title="Vui lòng nhập họ tên hợp lệ từ 2 đến 100 ký tự"
+                        <input type="text" id="full_name" name="full_name" placeholder="Your name" value="<?= htmlspecialchars($user['full_name'] ?? '') ?>" required minlength="2" maxlength="100" title="Vui lòng nhập họ tên hợp lệ từ 2 đến 100 ký tự"
                                class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors font-body-md w-full" />
                     </div>
 
                     <!-- Email -->
                     <div class="flex flex-col gap-2">
                         <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="email">Email <span class="text-xs lowercase text-outline">(Dùng để đăng nhập)</span></label>
-                        <input type="email" id="email" name="email" value="<?= htmlspecialchars($user['email'] ?? '') ?>" required
+                        <input type="email" id="email" name="email" placeholder="you@example.com" value="<?= htmlspecialchars($user['email'] ?? '') ?>" required
                                class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors font-body-md w-full" />
                     </div>
 
@@ -285,7 +286,7 @@ $flash = getFlash();
                             </div>
                             <input class="w-full pl-11 pr-4 py-3.5 border border-outline-variant rounded-xl bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-red focus:border-transparent transition-all text-center text-2xl tracking-[1em] otp-input font-bold" id="otp" name="otp" placeholder="------" required type="text" maxlength="6" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" autofocus/>
                         </div>
-                        <p class="mt-2 text-xs text-center text-outline">Mã có hiệu lực trong <span id="otp-timer" class="font-bold text-axeron-red">05:00</span></p>
+                        <p class="mt-2 text-xs text-center text-outline">Mã có hiệu lực trong <span id="otp-timer" class="font-bold text-axeron-red">10:00</span></p>
                     </div>
                     
                     <div class="flex gap-4">
@@ -316,8 +317,8 @@ $flash = getFlash();
                         }
                     });
 
-                    // Countdown Timer
-                    let timeLeft = 300; // 5 minutes in seconds
+                    // Countdown Timer (10 minutes)
+                    let timeLeft = 600;
                     const timerElement = document.getElementById('otp-timer');
                     
                     if (timerElement) {

@@ -15,16 +15,18 @@ if (strpos($siteFaviconUrl, 'http') !== 0 && !empty($siteFaviconUrl)) {
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/theme-init.php'; ?>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="<?= htmlspecialchars(generateCsrfToken()) ?>">
     <?php
         $defaultSiteName = $settings['site_name'] ?? 'Axeron Sport';
         $defaultTagline = $settings['site_tagline'] ?? 'Dụng cụ thể thao chuyên nghiệp';
-        if (isset($pageTitle)) {
-            $displayTitle = htmlspecialchars($pageTitle) . ' - ' . htmlspecialchars($defaultSiteName);
+        if (isset($pageTitle) && trim((string) $pageTitle) !== '') {
+            $cleanTitle = preg_replace('/\s*-\s*Axeron(\s+Sport(s)?)?$/iu', '', trim((string) $pageTitle));
+            $displayTitle = htmlspecialchars($defaultSiteName) . ' | ' . htmlspecialchars($cleanTitle);
         } else {
-            $displayTitle = htmlspecialchars($defaultSiteName) . ' - ' . htmlspecialchars($defaultTagline);
+            $displayTitle = htmlspecialchars($defaultSiteName) . ' | ' . htmlspecialchars($defaultTagline);
         }
     ?>
     <title><?= $displayTitle ?></title>
@@ -39,15 +41,6 @@ if (strpos($siteFaviconUrl, 'http') !== 0 && !empty($siteFaviconUrl)) {
     <link rel="dns-prefetch" href="https://res.cloudinary.com"/>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-
-    <script>
-        // Init Dark Mode early to prevent FOUC
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
-    </script>
 </head>
 <?php $bodyClass = $bodyClass ?? 'bg-background text-on-background font-body-md antialiased'; ?>
 <body class="<?= htmlspecialchars($bodyClass) ?>">

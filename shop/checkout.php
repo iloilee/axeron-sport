@@ -574,9 +574,10 @@ $totalAmount = max(0, $subtotal + $shippingFee - $discountAmount);
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+    <?php include __DIR__ . '/../includes/theme-init.php'; ?>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Thanh Toán - Axeron</title>
+    <title>Axeron Sport | Thanh Toán</title>
     <link rel="icon" type="image/jpeg" href="<?= defined('BASE_URL') ? BASE_URL : '' ?>/assets/images/logo-axeron.jpg" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -652,7 +653,7 @@ $totalAmount = max(0, $subtotal + $shippingFee - $discountAmount);
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="flex flex-col gap-1">
                                     <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="fullname">Họ và tên *</label>
-                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="fullname" name="fullname" placeholder="Nhập họ và tên" type="text" value="<?= htmlspecialchars($userData['full_name'] ?? '') ?>" required/>
+                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="fullname" name="fullname" placeholder="Your name" type="text" value="<?= htmlspecialchars($userData['full_name'] ?? '') ?>" required/>
                                 </div>
                                 <div class="flex flex-col gap-1">
                                     <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="phone">Số điện thoại *</label>
@@ -665,7 +666,7 @@ $totalAmount = max(0, $subtotal + $shippingFee - $discountAmount);
                                 <?php if (!$userValid): ?>
                                 <div class="flex flex-col gap-1 md:col-span-2">
                                     <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide" for="email">Địa chỉ Email * <span class="text-xs normal-case text-gray-500 font-normal tracking-normal">(để nhận thông tin đơn hàng)</span></label>
-                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="email" name="email" placeholder="Nhập địa chỉ email" type="email" required/>
+                                    <input class="px-4 py-3 bg-surface border border-outline-variant rounded focus:outline-none focus:border-axeron-blue focus:ring-1 focus:ring-axeron-blue transition-colors w-full font-body-md" id="email" name="email" placeholder="you@example.com" type="email" required/>
                                 </div>
                                 <?php endif; ?>
                                 <div class="flex flex-col gap-1">

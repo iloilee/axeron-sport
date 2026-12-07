@@ -1633,38 +1633,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     default => $new_status
                 };
                 
-                // Gửi email thông báo bằng PHPMailer
+                // Gửi email thông báo qua Anubis Mail Hub
                 if (!empty($order['recipient_email'])) {
-                    $subject = "Cập nhật trạng thái đơn hàng {$order['order_code']}";
-                    $message = "Đơn hàng của bạn đã được chuyển sang trạng thái: $statusText";
-                    
                     try {
-                        require_once __DIR__ . '/../vendor/PHPMailer/Exception/Exception.php';
-                        require_once __DIR__ . '/../vendor/PHPMailer/PHPMailer/PHPMailer.php';
-                        require_once __DIR__ . '/../vendor/PHPMailer/SMTP/SMTP.php';
-
-                        $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-                        
-                        // Cấu hình SMTP (Bỏ qua cấu hình thực để tránh lỗi gửi khi ở localhost)
-                        $mail->isSMTP();
-                        $mail->Host       = 'localhost'; // Giả lập để bỏ qua nhanh
-                        $mail->SMTPAuth   = false;
-                        $mail->Port       = 25;
-                        $mail->Timeout    = 1; // Timeout rất ngắn để không bị treo server
-                        
-                        $mail->setFrom('no-reply@axeronsport.xyz', 'Axeron Sports');
-                        $mail->addAddress($order['recipient_email']);
-                        
-                        $mail->isHTML(true);
-                        $mail->CharSet = 'UTF-8';
-                        $mail->Subject = $subject;
-                        $mail->Body    = $message;
-                        
-                        $mail->send();
-                    } catch (Exception $e) {
-                        // PHPMailer throws Exception if connection fails, catch it here
+                        require_once __DIR__ . '/../config/smtp_config.php';
+                        $subject = "Cập nhật trạng thái đơn hàng {$order['order_code']}";
+                        $message = "Đơn hàng {$order['order_code']} của bạn đã được chuyển sang trạng thái: {$statusText}.";
+                        sendMailHubTemplate(
+                            $order['recipient_email'],
+                            'notification',
+                            [
+                                'title' => $subject,
+                                'message' => $message,
+                                'ctaUrl' => 'https://www.axeronsport.xyz/shop/order-tracking.php?code=' . urlencode($order['order_code']),
+                                'ctaLabel' => 'Theo dõi đơn hàng',
+                            ],
+                            'vi',
+                            $subject,
+                            "<p>{$message}</p>"
+                        );
                     } catch (Throwable $e) {
-                        // Catch anything else
+                        error_log('Order status email failed: ' . $e->getMessage());
                     }
                 }
 
