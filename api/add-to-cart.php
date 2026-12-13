@@ -33,9 +33,20 @@ if (!$input) {
     $input = $_POST;
 }
 
+if (!verifyCsrfToken(getRequestCsrfToken(is_array($input) ? $input : null))) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Yêu cầu không hợp lệ (CSRF)']);
+    exit;
+}
+
 $productId = isset($input['product_id']) ? (int)$input['product_id'] : 0;
 $variantId = isset($input['variant_id']) ? (int)$input['variant_id'] : 0;
 $quantity = isset($input['quantity']) ? (int)$input['quantity'] : 1;
+
+if ($quantity < 1) {
+    echo json_encode(['success' => false, 'message' => 'So luong phai lon hon 0']);
+    exit;
+}
 
 if (!$productId) {
     echo json_encode(['success' => false, 'message' => 'Thong tin san pham khong hop le']);
@@ -60,21 +71,16 @@ if ($variantId === 0) {
         exit;
     }
 
-    // Kiểm tra sản phẩm đã có variant chưa
+    // Kiểm tra sản phẩm đã có variant sẵn (không cho phép unauthenticated user mutate product_variants)
     $existingVariant = $db->selectOne("
-        SELECT variant_id FROM product_variants WHERE product_id = ? AND is_deleted = 0 LIMIT 1
+        SELECT variant_id FROM product_variants WHERE product_id = ? AND is_active = 1 AND is_deleted = 0 LIMIT 1
     ", [$productId]);
 
-    if ($existingVariant) {
-        // Sản phẩm đã có variant, sử dụng variant đầu tiên
-        $variantId = $existingVariant['variant_id'];
-    } else {
-        // Tạo variant mặc định cho sản phẩm không có variants
-        $db->insert("INSERT INTO product_variants (product_id, sku, color, size, extra_price, stock_quantity, is_active)
-                      VALUES (?, ?, 'default', 'default', 0, ?, 1)",
-            [$productId, 'DEFAULT-' . $productId . '-' . time(), $product['stock_quantity']]);
-        $variantId = $db->lastInsertId();
+    if (!$existingVariant) {
+        echo json_encode(['success' => false, 'message' => 'San pham chua co phien ban kha dung']);
+        exit;
     }
+    $variantId = (int) $existingVariant['variant_id'];
 } else {
     $product = $db->selectOne("
         SELECT p.product_id, p.product_name, pv.stock_quantity, pv.is_active
@@ -92,11 +98,6 @@ if ($variantId === 0) {
         echo json_encode(['success' => false, 'message' => 'San pham het hang hoac khong du so luong']);
         exit;
     }
-}
-
-if ($quantity < 1) {
-    echo json_encode(['success' => false, 'message' => 'So luong phai lon hon 0']);
-    exit;
 }
 
 $userId = getUserId();

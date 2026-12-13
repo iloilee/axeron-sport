@@ -38,7 +38,8 @@ try {
             jsonResponse(false, 'Method not allowed');
     }
 } catch (Exception $e) {
-    jsonResponse(false, 'Error: ' . $e->getMessage());
+    error_log('CMS API Error: ' . $e->getMessage());
+    jsonResponse(false, 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.');
 }
 
 /**
@@ -232,9 +233,9 @@ function getActiveBanners($db) {
 function createBanner($db) {
     $title = trim($_POST['title'] ?? '');
     $subtitle = trim($_POST['subtitle'] ?? '');
-    $image_url = trim($_POST['image_url'] ?? '');
-    $image_url_mobile = trim($_POST['image_url_mobile'] ?? '');
-    $link_url = trim($_POST['link_url'] ?? '');
+    $image_url = sanitizeSafeUrl($_POST['image_url'] ?? '', '');
+    $image_url_mobile = sanitizeSafeUrl($_POST['image_url_mobile'] ?? '', '');
+    $link_url = sanitizeSafeUrl($_POST['link_url'] ?? '', '');
     $link_type = $_POST['link_type'] ?? 'none';
     $target_id = !empty($_POST['target_id']) ? (int)$_POST['target_id'] : null;
     $button_text = trim($_POST['button_text'] ?? '');
@@ -264,9 +265,9 @@ function updateBanner($db) {
 
     $title = trim($_POST['title'] ?? '');
     $subtitle = trim($_POST['subtitle'] ?? '');
-    $image_url = trim($_POST['image_url'] ?? '');
-    $image_url_mobile = trim($_POST['image_url_mobile'] ?? '');
-    $link_url = trim($_POST['link_url'] ?? '');
+    $image_url = sanitizeSafeUrl($_POST['image_url'] ?? '', '');
+    $image_url_mobile = sanitizeSafeUrl($_POST['image_url_mobile'] ?? '', '');
+    $link_url = sanitizeSafeUrl($_POST['link_url'] ?? '', '');
     $link_type = $_POST['link_type'] ?? 'none';
     $target_id = !empty($_POST['target_id']) ? (int)$_POST['target_id'] : null;
     $button_text = trim($_POST['button_text'] ?? '');
@@ -400,7 +401,7 @@ function getArticleBySlug($db, $slug) {
 }
 
 function getFeaturedArticles($db) {
-    $limit = (int)($_GET['limit'] ?? 6);
+    $limit = min(max((int)($_GET['limit'] ?? 6), 1), 50);
     $category = $_GET['category'] ?? '';
 
     $where = "a.is_published = 1";
@@ -426,8 +427,8 @@ function createArticle($db) {
     $title = trim($_POST['title'] ?? '');
     $slug = trim($_POST['slug'] ?? '') ?: createSlug($title);
     $excerpt = trim($_POST['excerpt'] ?? '');
-    $content = $_POST['content'] ?? '';
-    $featured_image = trim($_POST['featured_image'] ?? '');
+    $content = sanitizeRichHtml($_POST['content'] ?? '');
+    $featured_image = sanitizeSafeUrl($_POST['featured_image'] ?? '', '');
     $category = $_POST['category'] ?? 'blog';
     $tags = trim($_POST['tags'] ?? '');
     $is_featured = isset($_POST['is_featured']) ? 1 : 0;
@@ -467,8 +468,8 @@ function updateArticle($db) {
     $title = trim($_POST['title'] ?? '');
     $slug = trim($_POST['slug'] ?? '');
     $excerpt = trim($_POST['excerpt'] ?? '');
-    $content = $_POST['content'] ?? '';
-    $featured_image = trim($_POST['featured_image'] ?? '');
+    $content = sanitizeRichHtml($_POST['content'] ?? '');
+    $featured_image = sanitizeSafeUrl($_POST['featured_image'] ?? '', '');
     $category = $_POST['category'] ?? 'blog';
     $tags = trim($_POST['tags'] ?? '');
     $is_featured = isset($_POST['is_featured']) ? 1 : 0;
@@ -570,12 +571,20 @@ function getSetting($db, $key) {
     jsonResponse(true, 'Success', ['setting' => $setting]);
 }
 
-function updateSetting($db) {
-    $key = trim($_POST['key'] ?? '');
-    $value = $_POST['value'] ?? '';
+function isAllowedCmsSettingKey(string $key): bool {
+    if (!preg_match('/^[a-z0-9_]{2,64}$/', $key)) {
+        return false;
+    }
+    $blocked = ['smtp_password', 'api_key', 'secret_key', 'checksum_key', 'otp_hmac_secret', 'db_pass'];
+    return !in_array($key, $blocked, true);
+}
 
-    if (empty($key)) {
-        jsonResponse(false, 'Setting key is required');
+function updateSetting($db) {
+    $key = trim((string) ($_POST['key'] ?? ''));
+    $value = (string) ($_POST['value'] ?? '');
+
+    if ($key === '' || !isAllowedCmsSettingKey($key)) {
+        jsonResponse(false, 'Invalid or disallowed setting key');
     }
 
     $db->update("
@@ -595,10 +604,14 @@ function updateSettings($db) {
     }
 
     foreach ($settings as $key => $value) {
+        $key = (string) $key;
+        if (!isAllowedCmsSettingKey($key)) {
+            continue;
+        }
         $db->update("
             UPDATE site_settings SET setting_value = ?, updated_by = ?, updated_at = NOW()
             WHERE setting_key = ?
-        ", [$value, getUserId(), $key]);
+        ", [(string) $value, getUserId(), $key]);
     }
 
     jsonResponse(true, 'Settings updated successfully');
@@ -701,6 +714,7 @@ function updateBannerPositions($db) {
         jsonResponse(true, 'Đã cập nhật vị trí!');
     } catch (Exception $e) {
         $db->rollback();
-        jsonResponse(false, 'Lỗi cập nhật: ' . $e->getMessage());
+        error_log('CMS updateBannerPositions Error: ' . $e->getMessage());
+        jsonResponse(false, 'Lỗi cập nhật vị trí banner.');
     }
 }

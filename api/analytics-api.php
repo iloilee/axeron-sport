@@ -65,7 +65,7 @@ try {
     }
 } catch (Throwable $e) {
     error_log('Analytics API Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
-    jsonResponse(false, 'Lỗi server: ' . $e->getMessage());
+    jsonResponse(false, 'Đã xảy ra lỗi khi tải dữ liệu thống kê.');
 }
 
 /**
@@ -298,7 +298,17 @@ function getCustomerStats($db) {
         ]
     ];
 
-    // Save to Cache
+    // Save to Cache (LRU cap 5 entries to prevent session bloat)
+    if (!isset($_SESSION['analytics_cache_keys']) || !is_array($_SESSION['analytics_cache_keys'])) {
+        $_SESSION['analytics_cache_keys'] = [];
+    }
+    if (!in_array($cacheKey, $_SESSION['analytics_cache_keys'], true)) {
+        $_SESSION['analytics_cache_keys'][] = $cacheKey;
+        while (count($_SESSION['analytics_cache_keys']) > 5) {
+            $oldKey = array_shift($_SESSION['analytics_cache_keys']);
+            unset($_SESSION[$oldKey], $_SESSION[$oldKey . '_time']);
+        }
+    }
     $_SESSION[$cacheKey] = $payload;
     $_SESSION[$cacheKey . '_time'] = time();
 
@@ -850,9 +860,9 @@ function getRevenueStats($db) {
  */
 function getDateRange($period, $params) {
     $now = new DateTime();
-    $year = (int)($params['year'] ?? $now->format('Y'));
-    $month = (int)($params['month'] ?? $now->format('n'));
-    $quarter = (int)($params['quarter'] ?? ceil($month / 3));
+    $year = min(max((int)($params['year'] ?? $now->format('Y')), 2000), 2100);
+    $month = min(max((int)($params['month'] ?? $now->format('n')), 1), 12);
+    $quarter = min(max((int)($params['quarter'] ?? ceil($month / 3)), 1), 4);
 
     switch ($period) {
         case 'all':

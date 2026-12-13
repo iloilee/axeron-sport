@@ -108,7 +108,7 @@ $policyTermsUrl = formatFooterUrl($policyTermsUrl);
     </a>
     
     <?php if (!empty($socialZalo) && $socialZalo !== '#'): ?>
-    <a aria-label="Zalo" class="w-12 h-12 flex items-center justify-center bg-[#0068ff] rounded-full text-white hover:scale-110 transition-transform shadow-md group relative" href="<?= htmlspecialchars($socialZalo) ?>" target="_blank">
+    <a aria-label="Zalo" class="w-12 h-12 flex items-center justify-center bg-[#0068ff] rounded-full text-white hover:scale-110 transition-transform shadow-md group relative" href="<?= htmlspecialchars($socialZalo) ?>" target="_blank" rel="noopener noreferrer">
         <span class="font-bold text-[14px] tracking-tight">Zalo</span>
         <span class="absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-[#0068ff] text-white font-label-sm text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Zalo</span>
     </a>
@@ -137,27 +137,27 @@ $policyTermsUrl = formatFooterUrl($policyTermsUrl);
             </p>
             <div class="flex flex-wrap gap-4 mt-4">
                 <?php if (!empty($socialFacebook)): ?>
-                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialFacebook) ?>" target="_blank" aria-label="Facebook">
+                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialFacebook) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clip-rule="evenodd" /></svg>
                 </a>
                 <?php endif; ?>
                 <?php if (!empty($socialYoutube)): ?>
-                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialYoutube) ?>" target="_blank" aria-label="YouTube">
+                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialYoutube) ?>" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.812 5.418c.861.23 1.538.907 1.768 1.768C21.998 8.746 22 12 22 12s0 3.255-.418 4.814a2.504 2.504 0 0 1-1.768 1.768c-1.56.419-7.814.419-7.814.419s-6.255 0-7.814-.419a2.505 2.505 0 0 1-1.768-1.768C2 15.255 2 12 2 12s0-3.255.417-4.814a2.507 2.507 0 0 1 1.768-1.768C5.744 5 11.998 5 11.998 5s6.255 0 7.814.418ZM15.194 12 10 15V9l5.194 3Z" clip-rule="evenodd" /></svg>
                 </a>
                 <?php endif; ?>
                 <?php if (!empty($socialInstagram)): ?>
-                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialInstagram) ?>" target="_blank" aria-label="Instagram">
+                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialInstagram) ?>" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12.315 2c2.43 0 2.784.013 3.808.06 1.064.049 1.791.218 2.427.465a4.902 4.902 0 011.772 1.153 4.902 4.902 0 011.153 1.772c.247.636.416 1.363.465 2.427.048 1.067.06 1.407.06 4.123v.08c0 2.643-.012 2.987-.06 4.043-.049 1.064-.218 1.791-.465 2.427a4.902 4.902 0 01-1.153 1.772 4.902 4.902 0 01-1.772 1.153c-.636.247-1.363.416-2.427.465-1.067.048-1.407.06-4.123.06h-.08c-2.643 0-2.987-.012-4.043-.06-1.064-.049-1.791-.218-2.427-.465a4.902 4.902 0 01-1.772-1.153 4.902 4.902 0 01-1.153-1.772c-.247-.636-.416-1.363-.465-2.427-.047-1.024-.06-1.379-.06-3.808v-.63c0-2.43.013-2.784.06-3.808.049-1.064.218-1.791.465-2.427a4.902 4.902 0 011.153-1.772A4.902 4.902 0 015.45 2.525c.636-.247 1.363-.416 2.427-.465C8.901 2.013 9.256 2 11.685 2h.63zm-.081 1.802h-.468c-2.456 0-2.784.011-3.807.058-.975.045-1.504.207-1.857.344-.467.182-.8.398-1.15.748-.35.35-.566.683-.748 1.15-.137.353-.3.882-.344 1.857-.047 1.023-.058 1.351-.058 3.807v.468c0 2.456.011 2.784.058 3.807.045.975.207 1.504.344 1.857.182.466.399.8.748 1.15.35.35.683.566 1.15.748.353.137.882.3 1.857.344 1.054.048 1.37.058 4.041.058h.08c2.597 0 2.917-.01 3.96-.058.976-.045 1.505-.207 1.858-.344.466-.182.8-.398 1.15-.748.35-.35.566-.683.748-1.15.137-.353.3-.882.344-1.857.048-1.055.058-1.37.058-4.041v-.08c0-2.597-.01-2.917-.058-3.96-.045-.976-.207-1.505-.344-1.858a3.097 3.097 0 00-.748-1.15 3.098 3.098 0 00-1.15-.748c-.353-.137-.882-.3-1.857-.344-1.023-.047-1.351-.058-3.807-.058zM12 6.865a5.135 5.135 0 110 10.27 5.135 5.135 0 010-10.27zm0 1.802a3.333 3.333 0 100 6.666 3.333 3.333 0 000-6.666zm5.338-3.205a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z" clip-rule="evenodd" /></svg>
                 </a>
                 <?php endif; ?>
                 <?php if (!empty($socialTiktok)): ?>
-                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialTiktok) ?>" target="_blank" aria-label="TikTok">
+                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialTiktok) ?>" target="_blank" rel="noopener noreferrer" aria-label="TikTok">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
                 </a>
                 <?php endif; ?>
                 <?php if (!empty($socialZalo) && $socialZalo !== '#'): ?>
-                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialZalo) ?>" target="_blank" aria-label="Zalo">
+                <a class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors" href="<?= htmlspecialchars($socialZalo) ?>" target="_blank" rel="noopener noreferrer" aria-label="Zalo">
                     <span class="font-bold text-[12px] tracking-tight">Zalo</span>
                 </a>
                 <?php endif; ?>
@@ -247,7 +247,7 @@ $policyTermsUrl = formatFooterUrl($policyTermsUrl);
             <?php endif; ?>
             <?php if (!empty($contactAddress)): ?>
             <p class="font-body-md text-sm text-surface-variant">
-                <a href="<?= htmlspecialchars($contactMapUrl) ?>" target="_blank" class="hover:text-white transition-colors flex items-start gap-1">
+                <a href="<?= htmlspecialchars($contactMapUrl) ?>" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors flex items-start gap-1">
                     <span class="material-symbols-outlined text-lg align-middle">location_on</span>
                     <span><?= nl2br(htmlspecialchars($contactAddress)) ?></span>
                 </a>
@@ -365,57 +365,82 @@ function sendQuickReply(text) {
     if (quickReplies) quickReplies.style.display = 'none';
 }
 
-function appendMessage(sender, text, isHtml = false) {
+function escapeChatHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function isSafeChatUrl(url) {
+    const u = String(url ?? '').trim();
+    if (/^https?:\/\//i.test(u)) return true;
+    if (u.startsWith('/') && !u.startsWith('//') && !u.startsWith('/\\')) return true;
+    return false;
+}
+
+function appendMessage(sender, text, cards = null) {
     const container = document.getElementById('chat-messages');
     const msgDiv = document.createElement('div');
     msgDiv.className = `flex items-start gap-2 max-w-[90%] animate-fade-in-down shrink-0 ${sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`;
-    
-    let avatarHtml = '';
+
     if (sender === 'bot') {
-        avatarHtml = '<div class="w-8 h-8 rounded-full bg-gradient-to-br from-axeron-red to-red-600 flex items-center justify-center shrink-0 shadow-md"><span class="material-symbols-outlined text-white text-sm">smart_toy</span></div>';
+        const avatarDiv = document.createElement('div');
+        avatarDiv.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-axeron-red to-red-600 flex items-center justify-center shrink-0 shadow-md';
+        avatarDiv.innerHTML = '<span class="material-symbols-outlined text-white text-sm">smart_toy</span>';
+        msgDiv.appendChild(avatarDiv);
     }
-    
-    const bgClass = sender === 'user' ? 'bg-axeron-red text-white rounded-tr-sm' : 'bg-white dark:bg-inverse-surface border border-outline-variant text-on-surface rounded-tl-sm';
-    
-    // Markdown formatting logic
-    let formattedText = text;
-    if (sender === 'bot' && !isHtml) {
-        // Handle headers
+
+    const bgClass = sender === 'user'
+        ? 'bg-axeron-red text-white rounded-tr-sm'
+        : 'bg-white dark:bg-inverse-surface border border-outline-variant text-on-surface rounded-tl-sm';
+
+    const bubble = document.createElement('div');
+    bubble.className = `p-3 rounded-2xl text-sm shadow-sm ${bgClass}`;
+
+    if (sender === 'user') {
+        bubble.textContent = String(text ?? '');
+    } else {
+        // Escape HTML first to prevent XSS from prompt injection or stored payloads
+        let formattedText = escapeChatHtml(text);
+
         formattedText = formattedText.replace(/^### (.*)$/gm, '<h3 class="font-bold text-md mt-2 mb-1">$1</h3>');
         formattedText = formattedText.replace(/^## (.*)$/gm, '<h2 class="font-bold text-lg mt-2 mb-1">$1</h2>');
-        
-        // Handle bold
         formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold">$1</strong>');
-        // Handle italic (simplified to avoid conflict with bold)
         formattedText = formattedText.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
-        
-        // Handle lists
         formattedText = formattedText.replace(/^- (.*)$/gm, '<li class="ml-4 list-disc">$1</li>');
         formattedText = formattedText.replace(/^\d+\.\s+(.*)$/gm, '<li class="ml-4 list-decimal">$1</li>');
-        
-        // Wrap lists in ul/ol
         formattedText = formattedText.replace(/((?:<li class="ml-4 list-disc">.*?<\/li>\n?)+)/g, '<ul class="my-2">$1</ul>');
         formattedText = formattedText.replace(/((?:<li class="ml-4 list-decimal">.*?<\/li>\n?)+)/g, '<ol class="my-2">$1</ol>');
-        
-        // Handle links
-        formattedText = formattedText.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" class="text-blue-600 dark:text-blue-400 font-medium hover:underline" target="_blank">$1</a>');
-        
-        // Handle newlines
+
+        // Allow only http(s):// or relative / links
+        formattedText = formattedText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function(_, label, href) {
+            const rawHref = href.replace(/&amp;/g, '&').trim();
+            if (!isSafeChatUrl(rawHref)) return label;
+            return `<a href="${escapeChatHtml(rawHref)}" class="text-blue-600 dark:text-blue-400 font-medium hover:underline" target="_blank" rel="noopener noreferrer">${label}</a>`;
+        });
+
+        // Render structured product cards safely
+        formattedText = formattedText.replace(/\[PRODUCT_CARD:([^\]]+)\]/g, function(_, slug) {
+            const card = cards && cards[slug.trim()];
+            if (!card || !isSafeChatUrl(card.url)) return '';
+            const safeUrl = escapeChatHtml(card.url);
+            const safeImg = isSafeChatUrl(card.img) ? escapeChatHtml(card.img) : 'https://placehold.co/100x100';
+            const safeName = escapeChatHtml(card.name);
+            const safePrice = escapeChatHtml(card.price);
+            return `<a href="${safeUrl}" class="block mt-2 bg-surface-container rounded-lg p-2 border border-outline-variant hover:border-axeron-red transition-colors no-underline" target="_blank" rel="noopener noreferrer"><div class="flex gap-3 items-center"><img src="${safeImg}" alt="${safeName}" class="w-12 h-12 object-cover rounded-md"><div><h4 class="font-bold text-xs text-on-surface line-clamp-1">${safeName}</h4><p class="text-axeron-red font-bold text-xs m-0">${safePrice}</p></div></div></a>`;
+        });
+
         formattedText = formattedText.replace(/\n/g, '<br>');
-        
-        // Clean up empty lines caused by lists
         formattedText = formattedText.replace(/<\/ul><br>/g, '</ul>');
         formattedText = formattedText.replace(/<\/ol><br>/g, '</ol>');
-        
-        // Custom style for product cards from AI if any
-        if (formattedText.includes('[PRODUCT_CARD]')) {
-            // Will handle product cards parsing later
-        }
+
+        bubble.innerHTML = formattedText;
     }
-    
-    const contentHtml = `<div class="p-3 rounded-2xl text-sm shadow-sm ${bgClass}">${isHtml ? text : formattedText}</div>`;
-    msgDiv.innerHTML = avatarHtml + contentHtml;
-    
+
+    msgDiv.appendChild(bubble);
     container.appendChild(msgDiv);
     container.scrollTop = container.scrollHeight;
 }
@@ -475,7 +500,7 @@ async function sendChatMessage(e) {
                 chatSessionId = data.data.session_id;
                 localStorage.setItem('axeron_chat_session_id', chatSessionId);
             }
-            appendMessage('bot', data.data.reply);
+            appendMessage('bot', data.data.reply, data.data.cards || null);
         } else {
             appendMessage('bot', data.message || 'Xin lỗi, đã có lỗi xảy ra.');
         }
@@ -503,10 +528,14 @@ function showToast(message, type = 'success') {
     const icon = type === 'success' ? 'check_circle' : type === 'error' ? 'error' : 'info';
 
     toast.className = `${bgColor} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3 animate-fade-in-down`;
-    toast.innerHTML = `
-        <span class="material-symbols-outlined">${icon}</span>
-        <span class="font-body-md">${message}</span>
-    `;
+    const iconEl = document.createElement('span');
+    iconEl.className = 'material-symbols-outlined';
+    iconEl.textContent = icon;
+    const msgEl = document.createElement('span');
+    msgEl.className = 'font-body-md';
+    msgEl.textContent = String(message ?? '');
+    toast.appendChild(iconEl);
+    toast.appendChild(msgEl);
 
     container.appendChild(toast);
 

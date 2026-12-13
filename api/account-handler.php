@@ -84,32 +84,61 @@ if ($action === 'update_profile') {
     // Xử lý Upload Avatar
     $avatarUrl = null;
     if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
+        require_once __DIR__ . '/../config/rate_limit.php';
+        checkRateLimit('avatar_upload_' . $userId, 5, 300);
+
         $fileTmpPath = $_FILES['avatar']['tmp_name'];
         $fileName = $_FILES['avatar']['name'];
         $fileSize = $_FILES['avatar']['size'];
-        $fileType = $_FILES['avatar']['type'];
-        
+
         $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
         $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-        
+
         $fileExt = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         $mime = finfo_file($finfo, $fileTmpPath);
         finfo_close($finfo);
-        
-        if (in_array($fileExt, $allowedExts) && in_array($mime, $allowedMimes)) {
+
+        if (in_array($fileExt, $allowedExts, true) && in_array($mime, $allowedMimes, true)) {
             if ($fileSize < 2 * 1024 * 1024) { // Tối đa 2MB
                 $uploadDir = __DIR__ . '/../assets/uploads/avatars/';
-                // Tạo thư mục nếu chưa có
                 if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
+                    mkdir($uploadDir, 0750, true);
                 }
-                
-                $newFileName = 'avatar_' . $userId . '_' . time() . '.' . $fileExt;
+
+                // Re-encode image via GD to strip EXIF/polyglot payloads
+                $rawBytes = @file_get_contents($fileTmpPath);
+                $img = $rawBytes !== false ? @imagecreatefromstring($rawBytes) : false;
+                if (!$img) {
+                    setFlash('error', 'File ảnh không hợp lệ hoặc bị hỏng.');
+                    axRedirect(BASE_URL . '/auth/account.php');
+                }
+
+                $newExt = ($mime === 'image/png') ? 'png' : (($mime === 'image/webp' && function_exists('imagewebp')) ? 'webp' : 'jpg');
+                $newFileName = 'avatar_' . $userId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $newExt;
                 $destPath = $uploadDir . $newFileName;
-                
-                if (move_uploaded_file($fileTmpPath, $destPath)) {
-                    // Lưu đường dẫn tương đối để dễ dùng qua CDN/Cloudflare
+
+                $saved = false;
+                if ($newExt === 'png') {
+                    imagesavealpha($img, true);
+                    $saved = @imagepng($img, $destPath, 6);
+                } elseif ($newExt === 'webp') {
+                    $saved = @imagewebp($img, $destPath, 85);
+                } else {
+                    $saved = @imagejpeg($img, $destPath, 88);
+                }
+                imagedestroy($img);
+
+                if ($saved) {
+                    // Xóa avatar cũ trên local nếu có
+                    $oldUser = $db->selectOne("SELECT avatar_url FROM users WHERE user_id = ?", [$userId]);
+                    if ($oldUser && !empty($oldUser['avatar_url']) && strpos($oldUser['avatar_url'], '/assets/uploads/avatars/') === 0) {
+                        $oldFile = realpath(__DIR__ . '/..' . $oldUser['avatar_url']);
+                        $avatarsRealDir = realpath($uploadDir);
+                        if ($oldFile && $avatarsRealDir && strpos($oldFile, $avatarsRealDir . DIRECTORY_SEPARATOR) === 0 && is_file($oldFile)) {
+                            @unlink($oldFile);
+                        }
+                    }
                     $avatarUrl = '/assets/uploads/avatars/' . $newFileName;
                 } else {
                     setFlash('error', 'Đã xảy ra lỗi khi lưu ảnh đại diện.');
@@ -236,6 +265,10 @@ if ($action === 'update_profile') {
 
 
 if ($action === 'verify_email_otp') {
+    if (!verifyCsrfToken(getRequestCsrfToken())) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/account.php');
+    }
     require_once __DIR__ . '/../config/smtp_config.php';
     $otp = trim((string) ($_POST['otp'] ?? ''));
 
@@ -288,6 +321,10 @@ if ($action === 'verify_email_otp') {
 }
 
 if ($action === 'cancel_email_change') {
+    if (!verifyCsrfToken(getRequestCsrfToken())) {
+        setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
+        axRedirect(BASE_URL . '/auth/account.php');
+    }
     unset($_SESSION['email_change_otp_hash'], $_SESSION['email_change_otp_expires'], $_SESSION['email_change_new_email'], $_SESSION['show_email_otp_modal'], $_SESSION['email_change_otp_attempts']);
     axRedirect(BASE_URL . '/auth/account.php');
 }
@@ -296,6 +333,15 @@ if ($action === 'delete_account') {
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
         setFlash('error', 'Yêu cầu không hợp lệ. Vui lòng thử lại.');
         axRedirect(BASE_URL . '/auth/account.php');
+    }
+
+    $currentUser = $db->selectOne("SELECT password_hash FROM users WHERE user_id = ?", [$userId]);
+    if ($currentUser && !empty($currentUser['password_hash'])) {
+        $currentPassword = (string) ($_POST['current_password'] ?? '');
+        if ($currentPassword === '' || !password_verify($currentPassword, $currentUser['password_hash'])) {
+            setFlash('error', 'Vui lòng nhập đúng mật khẩu hiện tại để xác nhận xóa tài khoản.');
+            axRedirect(BASE_URL . '/auth/account.php');
+        }
     }
 
     try {

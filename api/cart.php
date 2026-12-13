@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 
 // Chỉ cho phép POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -23,7 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Parse JSON body
 $input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    jsonResponse(false, 'Invalid JSON payload');
+}
+
 $action = $input['action'] ?? '';
+if ($action !== 'get' && !verifyCsrfToken(getRequestCsrfToken($input))) {
+    http_response_code(403);
+    jsonResponse(false, 'Yêu cầu không hợp lệ (CSRF)');
+}
 
 // Lấy thông tin user
 $userId = getUserId();
@@ -259,8 +268,11 @@ function handleUpdateCart($input, $userId) {
         $found = false;
         foreach ($_SESSION['cart'] as &$item) {
             if ($item['variant_id'] == $cartItemId) {
-                $variant = $db->selectOne("SELECT stock_quantity FROM product_variants WHERE variant_id = ?", [$cartItemId]);
-                if ($variant && $quantity > $variant['stock_quantity']) {
+                $variant = $db->selectOne("SELECT stock_quantity FROM product_variants WHERE variant_id = ? AND is_active = 1 AND is_deleted = 0", [$cartItemId]);
+                if (!$variant) {
+                    jsonResponse(false, 'Phiên bản sản phẩm không còn khả dụng.');
+                }
+                if ($quantity > $variant['stock_quantity']) {
                     jsonResponse(false, 'Số lượng sản phẩm vượt quá tồn kho hiện có.', ['current_quantity' => $item['quantity']]);
                 }
                 $item['quantity'] = $quantity;
@@ -476,6 +488,7 @@ function handleGetCart($userId) {
  * Áp dụng mã khuyến mãi
  */
 function handleApplyPromo($input) {
+    checkRateLimit('apply_promo', 15, 300);
     $code = sanitize($input['code'] ?? '');
 
     if (!$code) {
@@ -485,7 +498,8 @@ function handleApplyPromo($input) {
     $db = db();
 
     $promo = $db->selectOne("
-        SELECT * FROM promotions
+        SELECT promo_id, promo_code, promo_name, discount_type, discount_value, max_discount, min_order_value
+        FROM promotions
         WHERE promo_code = ? AND is_active = 1 AND type = 'voucher'
         AND start_date <= NOW() AND end_date >= NOW()
         AND (usage_limit IS NULL OR used_count < usage_limit)
@@ -499,6 +513,13 @@ function handleApplyPromo($input) {
     $_SESSION['checkout_promo'] = $promo;
 
     jsonResponse(true, 'Áp dụng thành công', [
-        'promo' => $promo
+        'promo' => [
+            'promo_code' => $promo['promo_code'],
+            'promo_name' => $promo['promo_name'],
+            'discount_type' => $promo['discount_type'],
+            'discount_value' => (float) $promo['discount_value'],
+            'max_discount' => $promo['max_discount'] !== null ? (float) $promo['max_discount'] : null,
+            'min_order_value' => $promo['min_order_value'] !== null ? (float) $promo['min_order_value'] : null,
+        ]
     ]);
 }

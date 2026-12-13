@@ -17,8 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!verifyCsrfToken(getRequestCsrfToken())) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Yêu cầu không hợp lệ (CSRF).']);
+    exit;
+}
+
 $orderId = (int)($_POST['order_id'] ?? 0);
-$reason = trim($_POST['reason'] ?? '');
+$reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 500, 'UTF-8');
 
 if (!$orderId || empty($reason)) {
     echo json_encode(['success' => false, 'message' => 'Dữ liệu không hợp lệ. Vui lòng nhập lý do hủy.']);

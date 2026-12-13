@@ -256,6 +256,7 @@ $flash = getFlash();
             <form id="delete-account-form" action="<?= BASE_URL ?>/api/account-handler.php" method="POST" class="hidden">
                 <input type="hidden" name="action" value="delete_account">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                <input type="hidden" name="current_password" id="delete-account-password" value="">
             </form>
         </div>
 
@@ -362,11 +363,13 @@ $flash = getFlash();
             const toastHtml = `
                 <div id="toast-message" class="fixed top-24 right-4 z-[9999] flex items-center gap-3 px-6 py-4 rounded-xl shadow-2xl text-white ${bgColor} transform translate-x-full transition-transform duration-300">
                     <span class="material-symbols-outlined text-2xl">${icon}</span>
-                    <p class="font-body-md font-medium text-base m-0">${message}</p>
+                    <p class="font-body-md font-medium text-base m-0" id="toast-message-text"></p>
                 </div>
             `;
             
             container.innerHTML = toastHtml;
+            const textEl = document.getElementById('toast-message-text');
+            if (textEl) textEl.textContent = String(message ?? '');
 
             const toastElement = document.getElementById('toast-message');
             
@@ -510,8 +513,15 @@ $flash = getFlash();
             }
         });
         // Confirm Delete Account bằng Modal Nổi
+        const HAS_ACCOUNT_PASSWORD = <?= !empty($user['password_hash']) ? 'true' : 'false' ?>;
         function confirmDeleteAccount() {
             const container = document.getElementById('toast-container');
+            const passwordSection = HAS_ACCOUNT_PASSWORD ? `
+                <div class="mb-6 text-left">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5" for="modal-delete-password">Nhập mật khẩu hiện tại để xác nhận</label>
+                    <input type="password" id="modal-delete-password" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="••••••••" autocomplete="current-password">
+                </div>
+            ` : '';
             const modalHtml = `
                 <div class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 transition-opacity duration-300" id="confirm-modal-backdrop">
                     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-8 text-center transform transition-transform duration-300 scale-95" id="confirm-modal-content">
@@ -519,12 +529,13 @@ $flash = getFlash();
                             <span class="material-symbols-outlined text-[40px]">warning</span>
                         </div>
                         <h3 class="text-xl font-bold text-gray-800 mb-3" style="font-family: 'Montserrat', sans-serif;">Xóa tài khoản</h3>
-                        <p class="text-gray-600 mb-8 text-base px-2">Bạn có chắc chắn muốn xóa tài khoản? Hành động này không thể hoàn tác.</p>
+                        <p class="text-gray-600 mb-6 text-base px-2">Bạn có chắc chắn muốn xóa tài khoản? Hành động này không thể hoàn tác.</p>
+                        ${passwordSection}
                         <div class="flex gap-4 w-full">
                             <button onclick="document.getElementById('toast-container').innerHTML=''" class="flex-1 px-4 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-semibold transition-colors shadow-sm">
                                 Hủy
                             </button>
-                            <button onclick="document.getElementById('delete-account-form').submit()" class="flex-1 px-4 py-3 bg-axeron-red text-white rounded-xl hover:bg-red-700 font-semibold transition-colors shadow-md">
+                            <button onclick="submitDeleteAccountForm()" class="flex-1 px-4 py-3 bg-axeron-red text-white rounded-xl hover:bg-red-700 font-semibold transition-colors shadow-md">
                                 Xác nhận xóa
                             </button>
                         </div>
@@ -541,6 +552,19 @@ $flash = getFlash();
                     wrapper.classList.add('scale-100');
                 }
             });
+        }
+
+        function submitDeleteAccountForm() {
+            if (HAS_ACCOUNT_PASSWORD) {
+                const pwdInput = document.getElementById('modal-delete-password');
+                const hiddenPwd = document.getElementById('delete-account-password');
+                if (!pwdInput || !pwdInput.value) {
+                    if (pwdInput) pwdInput.focus();
+                    return;
+                }
+                if (hiddenPwd) hiddenPwd.value = pwdInput.value;
+            }
+            document.getElementById('delete-account-form').submit();
         }
     </script>
 </body>

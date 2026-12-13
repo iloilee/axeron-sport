@@ -185,7 +185,7 @@ unset($_SESSION['old_input']);
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <span class="material-symbols-outlined text-outline">lock</span>
                             </div>
-                            <input class="w-full pl-10 pr-10 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="password" name="password" placeholder="••••••••" required type="password" value="<?= htmlspecialchars($old['password'] ?? '') ?>"/>
+                            <input class="w-full pl-10 pr-10 py-3 border border-outline-variant rounded bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-axeron-blue focus:border-transparent transition-shadow" id="password" name="password" placeholder="••••••••" required type="password"/>
                             <?= renderPasswordToggleButton('password') ?>
                         </div>
                     </div>

@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Reviews Management
  */

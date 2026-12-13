@@ -55,6 +55,10 @@ if ($method === 'GET') {
             jsonResponse(false, 'Invalid action');
     }
 } elseif ($method === 'POST') {
+    if (!verifyCsrfToken(getRequestCsrfToken())) {
+        http_response_code(403);
+        jsonResponse(false, 'Yêu cầu không hợp lệ (CSRF)');
+    }
     $action = $_POST['action'] ?? '';
 
     switch ($action) {
@@ -71,7 +75,7 @@ if ($method === 'GET') {
  * Lấy sản phẩm nổi bật
  */
 function getFeaturedProducts($db) {
-    $limit = (int)($_GET['limit'] ?? 8);
+    $limit = min(max((int)($_GET['limit'] ?? 8), 1), 50);
 
     $products = $db->select("
         SELECT
@@ -88,7 +92,6 @@ function getFeaturedProducts($db) {
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.category_id
         LEFT JOIN brands b ON p.brand_id = b.brand_id
-        LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
         WHERE p.is_visible = 1 AND p.is_deleted = 0 AND p.category_id IN (" . getVisibleCategoryQuery() . ")
         ORDER BY p.is_featured DESC, p.total_reviews DESC
@@ -465,6 +468,9 @@ function getProductReviews($db) {
  * Gửi đánh giá sản phẩm (client-side)
  */
 function submitReview($db) {
+    require_once __DIR__ . '/../config/rate_limit.php';
+    checkRateLimit('submit_review', 10, 300);
+
     if (!isLoggedIn()) {
         jsonResponse(false, 'Bạn cần đăng nhập để gửi đánh giá');
     }
@@ -477,7 +483,7 @@ function submitReview($db) {
 
     $productId = (int)($_POST['product_id'] ?? 0);
     $rating = (int)($_POST['rating'] ?? 0);
-    $comment = trim($_POST['comment'] ?? '');
+    $comment = trim((string)($_POST['comment'] ?? ''));
 
     // Validation
     if ($productId <= 0) {
@@ -488,8 +494,11 @@ function submitReview($db) {
         jsonResponse(false, 'Vui lòng chọn số sao từ 1 đến 5');
     }
 
-    if (empty($comment) || strlen($comment) < 10) {
+    if (empty($comment) || mb_strlen($comment, 'UTF-8') < 10) {
         jsonResponse(false, 'Vui lòng nhập bình luận ít nhất 10 ký tự');
+    }
+    if (mb_strlen($comment, 'UTF-8') > 2000) {
+        jsonResponse(false, 'Bình luận tối đa 2000 ký tự');
     }
 
     // Kiểm tra sản phẩm tồn tại
@@ -529,7 +538,12 @@ function submitReview($db) {
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $data_to_send);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
+    $headers = ['Content-Type: application/json'];
+    $aiApiKey = getenv('AI_API_KEY') ?: ($_ENV['AI_API_KEY'] ?? '');
+    if ($aiApiKey !== '') {
+        $headers[] = 'X-API-Key: ' . $aiApiKey;
+    }
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     // Thêm timeout tránh treo web nếu AI Server lỗi
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
     curl_setopt($ch, CURLOPT_TIMEOUT, 3);
@@ -539,7 +553,7 @@ function submitReview($db) {
 
     if ($response) {
         $result_json = json_decode($response, true);
-        if(isset($result_json['sentiment'])){
+        if (isset($result_json['sentiment']) && in_array($result_json['sentiment'], ['positive', 'neutral', 'negative'], true)) {
             $sentiment = $result_json['sentiment'];
         }
     }

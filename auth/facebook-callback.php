@@ -9,7 +9,19 @@ require_once __DIR__ . '/social-auth-handler.php';
 
 // Kiểm tra xem có mã lỗi trả về không (người dùng từ chối)
 if (isset($_GET['error'])) {
-    $_SESSION['error'] = 'Bạn đã hủy quá trình đăng nhập qua Facebook.';
+    unset($_SESSION['oauth_state_facebook']);
+    setFlash('error', 'Bạn đã hủy quá trình đăng nhập qua Facebook.');
+    header('Location: ' . BASE_URL . '/auth/login.php');
+    exit;
+}
+
+// Xác thực CSRF state parameter
+$expectedState = $_SESSION['oauth_state_facebook'] ?? '';
+$receivedState = $_GET['state'] ?? '';
+unset($_SESSION['oauth_state_facebook']);
+
+if (!is_string($receivedState) || $expectedState === '' || !hash_equals($expectedState, $receivedState)) {
+    setFlash('error', 'Phiên đăng nhập Facebook không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.');
     header('Location: ' . BASE_URL . '/auth/login.php');
     exit;
 }
@@ -39,11 +51,12 @@ if (isset($_GET['code'])) {
     if (isset($tokenInfo['access_token'])) {
         $accessToken = $tokenInfo['access_token'];
         
-        // Dùng access_token lấy thông tin hồ sơ người dùng
-        $userInfoUrl = "https://graph.facebook.com/v18.0/me?fields=id,name,email,picture.type(large)&access_token=" . $accessToken;
+        // Dùng access_token lấy thông tin hồ sơ người dùng (truyền qua Authorization header)
+        $userInfoUrl = "https://graph.facebook.com/v18.0/me?fields=id,name,email,picture.type(large)";
         
         $ch2 = curl_init();
         curl_setopt($ch2, CURLOPT_URL, $userInfoUrl);
+        curl_setopt($ch2, CURLOPT_HTTPHEADER, ["Authorization: Bearer " . $accessToken]);
         curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch2, CURLOPT_SSL_VERIFYHOST, 2);
@@ -57,8 +70,9 @@ if (isset($_GET['code'])) {
             $formattedData = [
                 'id' => $userData['id'],
                 'name' => $userData['name'] ?? 'Facebook User',
-                // Facebook có thể không trả về email nếu người dùng không xác thực email hoặc không cấp quyền
+                // Facebook không đảm bảo email đã được xác thực như Google verified_email
                 'email' => $userData['email'] ?? ($userData['id'] . '@facebook.local'),
+                'verified_email' => false,
                 'picture' => $userData['picture']['data']['url'] ?? null
             ];
             

@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Orders Management
  */
@@ -417,9 +421,9 @@ async function viewOrder(orderId) {
                 result.items.forEach(item => {
                     itemsHtml += `
                         <tr>
-                            <td class="px-4 py-2">${item.product_name}</td>
-                            <td class="px-4 py-2">${item.variant_info || '-'}</td>
-                            <td class="px-4 py-2">${item.quantity}</td>
+                            <td class="px-4 py-2">${escapeHtml(item.product_name)}</td>
+                            <td class="px-4 py-2">${escapeHtml(item.variant_info || '-')}</td>
+                            <td class="px-4 py-2">${escapeHtml(item.quantity)}</td>
                             <td class="px-4 py-2">${formatCurrency(item.unit_price)}</td>
                             <td class="px-4 py-2 font-medium">${formatCurrency(item.subtotal)}</td>
                         </tr>
@@ -439,8 +443,8 @@ async function viewOrder(orderId) {
                             <div class="w-2 h-2 mt-1.5 rounded-full bg-blue-500 z-10"></div>
                             ${result.logs[result.logs.length-1] !== log ? '<div class="absolute left-1 top-3 bottom-[-20px] w-0.5 bg-gray-200"></div>' : ''}
                             <div>
-                                <p class="text-sm font-medium text-gray-900">${statusMap[log.new_status] || log.new_status}</p>
-                                <p class="text-xs text-gray-500">${new Date(log.changed_at).toLocaleString('vi-VN')} - Bởi: ${log.changed_by_name || 'Hệ thống'}</p>
+                                <p class="text-sm font-medium text-gray-900">${escapeHtml(statusMap[log.new_status] || log.new_status)}</p>
+                                <p class="text-xs text-gray-500">${new Date(log.changed_at).toLocaleString('vi-VN')} - Bởi: ${escapeHtml(log.changed_by_name || 'Hệ thống')}</p>
                             </div>
                         </div>
                     `;
@@ -459,7 +463,7 @@ async function viewOrder(orderId) {
             const modalContent = `
                 <div class="p-6">
                     <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-bold">Chi Tiết Đơn Hàng ${o.order_code}</h2>
+                        <h2 class="text-xl font-bold">Chi Tiết Đơn Hàng ${escapeHtml(o.order_code)}</h2>
                         <button onclick="closeModal()" class="p-2 hover:bg-gray-100 rounded-lg">
                             <span class="material-symbols-outlined">close</span>
                         </button>
@@ -468,8 +472,8 @@ async function viewOrder(orderId) {
                     <div class="grid grid-cols-2 gap-4 mb-6">
                         <div>
                             <p class="text-sm text-gray-500">Khách hàng</p>
-                            <p class="font-medium">${o.full_name || o.recipient_name}</p>
-                            <p class="text-sm text-gray-600">${o.email || o.recipient_email || ''}</p>
+                            <p class="font-medium">${escapeHtml(o.full_name || o.recipient_name)}</p>
+                            <p class="text-sm text-gray-600">${escapeHtml(o.email || o.recipient_email || '')}</p>
                         </div>
                         <div>
                             <p class="text-sm text-gray-500">Ngày đặt</p>
@@ -477,13 +481,13 @@ async function viewOrder(orderId) {
                         </div>
                         <div>
                             <p class="text-sm text-gray-500">Địa chỉ giao hàng</p>
-                            <p class="font-medium">${o.recipient_name} - ${o.recipient_phone}</p>
-                            <p class="text-sm text-gray-600">${o.shipping_address}</p>
+                            <p class="font-medium">${escapeHtml(o.recipient_name)} - ${escapeHtml(o.recipient_phone)}</p>
+                            <p class="text-sm text-gray-600">${escapeHtml(o.shipping_address)}</p>
                         </div>
                         <div>
                             <p class="text-sm text-gray-500">Thanh toán & Ghi chú</p>
-                            <p class="text-sm text-gray-800">Phương thức: <span class="font-medium">${paymentMap[o.payment_method] || o.payment_method}</span></p>
-                            ${o.note ? `<p class="text-sm text-gray-600 mt-1 bg-yellow-50 p-2 rounded border border-yellow-100">Ghi chú: ${o.note}</p>` : ''}
+                            <p class="text-sm text-gray-800">Phương thức: <span class="font-medium">${escapeHtml(paymentMap[o.payment_method] || o.payment_method)}</span></p>
+                            ${o.note ? `<p class="text-sm text-gray-600 mt-1 bg-yellow-50 p-2 rounded border border-yellow-100">Ghi chú: ${escapeHtml(o.note)}</p>` : ''}
                         </div>
                     </div>
 
@@ -624,6 +628,12 @@ function exportSelectedOrders() {
     });
 }
 
+// Neutralize CSV / Spreadsheet formula injection
+function sanitizeExportCell(val) {
+    const str = String(val ?? '');
+    return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+}
+
 // Export using SheetJS library
 function exportToExcelWithSheetJS(orders) {
     // Prepare worksheet data
@@ -634,15 +644,15 @@ function exportToExcelWithSheetJS(orders) {
     orders.forEach(function(order) {
         var products = order.items ? order.items.map(function(i) { return i.product_name; }).join(', ') : '';
         wsData.push([
-            order.order_code,
-            order.recipient_name,
-            order.recipient_phone,
-            order.shipping_address || '',
+            sanitizeExportCell(order.order_code),
+            sanitizeExportCell(order.recipient_name),
+            sanitizeExportCell(order.recipient_phone),
+            sanitizeExportCell(order.shipping_address || ''),
             order.total_amount,
-            order.payment_status_text,
-            order.order_status_text,
-            order.created_at,
-            products
+            sanitizeExportCell(order.payment_status_text),
+            sanitizeExportCell(order.order_status_text),
+            sanitizeExportCell(order.created_at),
+            sanitizeExportCell(products)
         ]);
     });
 
@@ -677,9 +687,12 @@ function exportToCSV(orders) {
     csv += 'Mã ĐH,Khách hàng,SĐT,Địa chỉ giao hàng,Tổng tiền,Thanh toán,Trạng thái,Ngày đặt,Sản phẩm\n';
 
     orders.forEach(order => {
-        const products = order.items ? order.items.map(i => i.product_name).join('; ') : '';
-        const address = (order.shipping_address || '').replace(/"/g, '""');
-        csv += `"${order.order_code}","${order.recipient_name}","${order.recipient_phone}","${address}",${order.total_amount},"${order.payment_status_text}","${order.order_status_text}","${order.created_at}","${products}"\n`;
+        const products = sanitizeExportCell(order.items ? order.items.map(i => i.product_name).join('; ') : '').replace(/"/g, '""');
+        const address = sanitizeExportCell(order.shipping_address || '').replace(/"/g, '""');
+        const name = sanitizeExportCell(order.recipient_name).replace(/"/g, '""');
+        const phone = sanitizeExportCell(order.recipient_phone).replace(/"/g, '""');
+        const code = sanitizeExportCell(order.order_code).replace(/"/g, '""');
+        csv += `"${code}","${name}","${phone}","${address}",${order.total_amount},"${sanitizeExportCell(order.payment_status_text).replace(/"/g, '""')}","${sanitizeExportCell(order.order_status_text).replace(/"/g, '""')}","${sanitizeExportCell(order.created_at).replace(/"/g, '""')}","${products}"\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -754,17 +767,17 @@ function generateMultiplePackingSlips(orders) {
         let itemsHtml = '';
         if (o.items && o.items.length > 0) {
             for (var i = 0; i < o.items.length; i++) {
-                itemsHtml += '<tr><td style="padding:10px;border-bottom:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:10px;border-bottom:1px solid #ddd;"><strong>' + (o.items[i].product_name || 'N/A') + '</strong><br><small>' + (o.items[i].variant_name || '') + '</small></td><td style="padding:10px;border-bottom:1px solid #ddd;text-align:center;"><strong>' + o.items[i].quantity + '</strong></td></tr>';
+                itemsHtml += '<tr><td style="padding:10px;border-bottom:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:10px;border-bottom:1px solid #ddd;"><strong>' + escapeHtml(o.items[i].product_name || 'N/A') + '</strong><br><small>' + escapeHtml(o.items[i].variant_name || '') + '</small></td><td style="padding:10px;border-bottom:1px solid #ddd;text-align:center;"><strong>' + escapeHtml(o.items[i].quantity) + '</strong></td></tr>';
             }
         }
 
         var paymentStatusText = o.payment_status === 'paid' ? 'Đã Thanh Toán' : 'Thu Hộ (COD)';
         var totalAmountToCollect = o.payment_status === 'paid' ? '0đ' : new Intl.NumberFormat('vi-VN').format(o.total_amount) + 'đ';
-        var noteHtml = o.note ? `<div style="margin-top:20px;padding:15px;background:#f9f9f9;border:2px dashed #666;border-radius:5px;"><p style="margin:0;"><strong>Ghi chú:</strong> ${o.note}</p></div>` : '';
+        var noteHtml = o.note ? `<div style="margin-top:20px;padding:15px;background:#f9f9f9;border:2px dashed #666;border-radius:5px;"><p style="margin:0;"><strong>Ghi chú:</strong> ${escapeHtml(o.note)}</p></div>` : '';
         
         let pageBreak = index < orders.length - 1 ? 'page-break-after: always;' : '';
 
-        allSlipsHtml += `<div style="border:2px solid #000;padding:20px;max-width:600px;margin:0 auto;border-radius:10px; ${pageBreak}"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #ccc;padding-bottom:15px;margin-bottom:15px;"><div><h2 style="margin:0;font-size:24px;">AXERON SPORTS</h2><p style="margin:5px 0 0 0;color:#666;">Phiếu Giao Hàng</p></div><div style="text-align:right;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${o.order_code}" alt="QR" style="display:block;margin-left:auto;"><p style="margin:5px 0 0 0;font-weight:bold;font-size:18px;">${o.order_code}</p></div></div><div style="display:flex;justify-content:space-between;margin-bottom:20px;"><div style="width:48%;"><h3>NGƯỜI GỬI:</h3><p style="margin:5px 0;"><strong>Axeron Sports</strong></p><p style="margin:5px 0;">123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">ĐT: 0901 234 567</p></div><div style="width:48%;"><h3>NGƯỜI NHẬN:</h3><p style="margin:5px 0;font-size:18px;"><strong>${o.recipient_name}</strong></p><p style="margin:5px 0;font-size:16px;">ĐT: <strong>${o.recipient_phone}</strong></p><p style="margin:5px 0;">${o.shipping_address}</p></div></div><h3 style="background:#000;color:#fff;padding:8px 10px;margin-bottom:0;">CHI TIẾT ĐƠN HÀNG</h3><table style="width:100%;border-collapse:collapse;margin-bottom:10px;"><thead><tr style="border-bottom:2px solid #000;"><th style="padding:10px;text-align:left;">STT</th><th style="padding:10px;text-align:left;">Sản phẩm</th><th style="padding:10px;text-align:center;">SL</th></tr></thead><tbody>${itemsHtml}</tbody></table>${noteHtml}<div style="margin-top:20px;border-top:2px solid #000;padding-top:15px;"><div style="display:flex;justify-content:space-between;"><h2 style="margin:0;">TIỀN THU NGƯỜI NHẬN:</h2><h2 style="margin:0;font-size:28px;">${totalAmountToCollect}</h2></div><p style="text-align:center;margin-top:5px;font-size:14px;">(${paymentStatusText})</p></div></div>`;
+        allSlipsHtml += `<div style="border:2px solid #000;padding:20px;max-width:600px;margin:0 auto;border-radius:10px; ${pageBreak}"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #ccc;padding-bottom:15px;margin-bottom:15px;"><div><h2 style="margin:0;font-size:24px;">AXERON SPORTS</h2><p style="margin:5px 0 0 0;color:#666;">Phiếu Giao Hàng</p></div><div style="text-align:right;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(o.order_code)}" alt="QR" style="display:block;margin-left:auto;"><p style="margin:5px 0 0 0;font-weight:bold;font-size:18px;">${escapeHtml(o.order_code)}</p></div></div><div style="display:flex;justify-content:space-between;margin-bottom:20px;"><div style="width:48%;"><h3>NGƯỜI GỬI:</h3><p style="margin:5px 0;"><strong>Axeron Sports</strong></p><p style="margin:5px 0;">123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">ĐT: 0901 234 567</p></div><div style="width:48%;"><h3>NGƯỜI NHẬN:</h3><p style="margin:5px 0;font-size:18px;"><strong>${escapeHtml(o.recipient_name)}</strong></p><p style="margin:5px 0;font-size:16px;">ĐT: <strong>${escapeHtml(o.recipient_phone)}</strong></p><p style="margin:5px 0;">${escapeHtml(o.shipping_address)}</p></div></div><h3 style="background:#000;color:#fff;padding:8px 10px;margin-bottom:0;">CHI TIẾT ĐƠN HÀNG</h3><table style="width:100%;border-collapse:collapse;margin-bottom:10px;"><thead><tr style="border-bottom:2px solid #000;"><th style="padding:10px;text-align:left;">STT</th><th style="padding:10px;text-align:left;">Sản phẩm</th><th style="padding:10px;text-align:center;">SL</th></tr></thead><tbody>${itemsHtml}</tbody></table>${noteHtml}<div style="margin-top:20px;border-top:2px solid #000;padding-top:15px;"><div style="display:flex;justify-content:space-between;"><h2 style="margin:0;">TIỀN THU NGƯỜI NHẬN:</h2><h2 style="margin:0;font-size:28px;">${totalAmountToCollect}</h2></div><p style="text-align:center;margin-top:5px;font-size:14px;">(${paymentStatusText})</p></div></div>`;
     });
 
     var slipHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>In Hàng Loạt Phiếu Giao Hàng</title></head><body style="font-family:Arial,sans-serif;padding:0;margin:0;max-width:100%;"><style>@media print{body{margin:0;padding:10mm;width:100%;} @page{size: A5; margin:0;} .no-print{display:none;} }</style>${allSlipsHtml}<div class="no-print" style="margin-top:30px;text-align:center;padding:20px;"><button onclick="window.print()" style="padding:10px 30px;font-size:16px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;">In toàn bộ phiếu</button> <button onclick="window.close()" style="padding:10px 30px;font-size:16px;background:#6b7280;color:white;border:none;border-radius:5px;cursor:pointer;">Đóng</button></div></body></html>`;
@@ -820,7 +833,7 @@ function generateAndPrintInvoice(o, items) {
     let itemsHtml = '';
     if (items && items.length > 0) {
         for (var i = 0; i < items.length; i++) {
-            itemsHtml += '<tr><td style="padding:8px;border:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:8px;border:1px solid #ddd;">' + (items[i].product_name || 'N/A') + '</td><td style="padding:8px;border:1px solid #ddd;">' + (items[i].variant_info || '-') + '</td><td style="padding:8px;border:1px solid #ddd;text-align:center;">' + items[i].quantity + '</td><td style="padding:8px;border:1px solid #ddd;text-align:right;">' + fc(items[i].unit_price) + '</td><td style="padding:8px;border:1px solid #ddd;text-align:right;">' + fc(items[i].subtotal) + '</td></tr>';
+            itemsHtml += '<tr><td style="padding:8px;border:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:8px;border:1px solid #ddd;">' + escapeHtml(items[i].product_name || 'N/A') + '</td><td style="padding:8px;border:1px solid #ddd;">' + escapeHtml(items[i].variant_info || '-') + '</td><td style="padding:8px;border:1px solid #ddd;text-align:center;">' + escapeHtml(items[i].quantity) + '</td><td style="padding:8px;border:1px solid #ddd;text-align:right;">' + fc(items[i].unit_price) + '</td><td style="padding:8px;border:1px solid #ddd;text-align:right;">' + fc(items[i].subtotal) + '</td></tr>';
         }
     } else {
         itemsHtml = '<tr><td colspan="6" style="padding:8px;border:1px solid #ddd;text-align:center;">Không có sản phẩm</td></tr>';
@@ -833,7 +846,7 @@ function generateAndPrintInvoice(o, items) {
 
     var dateStr = new Date(o.created_at).toLocaleString('vi-VN');
 
-    var invoiceHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Hóa đơn ' + o.order_code + '</title></head><body style="font-family:Arial,sans-serif;padding:20px;max-width:800px;margin:0 auto;"><style>@media print{body{margin:0;padding:0;}@page{margin:10mm;}}</style><div style="text-align:center;margin-bottom:30px;border-bottom:2px solid #dc2626;padding-bottom:20px;"><h1 style="color:#dc2626;margin:0;">AXERON SPORTS</h1><p style="margin:5px 0;">Địa chỉ: 123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">Hotline: 0901 234 567</p></div><h2 style="text-align:center;margin:20px 0;color:#333;">HÓA ĐƠN BÁN HÀNG</h2><p style="text-align:center;margin-bottom:20px;">Mã đơn: <strong>' + o.order_code + '</strong> | Ngày: ' + dateStr + '</p><div style="margin-bottom:20px;"><p><strong>Khách hàng:</strong> ' + o.recipient_name + '</p><p><strong>SĐT:</strong> ' + o.recipient_phone + '</p><p><strong>Địa chỉ giao hàng:</strong> ' + o.shipping_address + '</p></div><table style="width:100%;border-collapse:collapse;margin-bottom:20px;"><thead><tr style="background:#f3f4f6;"><th style="padding:8px;border:1px solid #ddd;text-align:left;">STT</th><th style="padding:8px;border:1px solid #ddd;text-align:left;">Sản phẩm</th><th style="padding:8px;border:1px solid #ddd;text-align:left;">Phân loại</th><th style="padding:8px;border:1px solid #ddd;text-align:center;">SL</th><th style="padding:8px;border:1px solid #ddd;text-align:right;">Đơn giá</th><th style="padding:8px;border:1px solid #ddd;text-align:right;">Thành tiền</th></tr></thead><tbody>' + itemsHtml + '</tbody></table><div style="text-align:right;"><p>Tạm tính: <strong>' + fc(o.subtotal) + '</strong></p>' + discountLine + '<p>Phí ship: ' + fc(o.shipping_fee) + '</p><p style="font-size:18px;"><strong>TỔNG CỘNG: ' + fc(o.total_amount) + '</strong></p></div><div style="margin-top:30px;text-align:center;"><button onclick="window.print()" style="padding:10px 30px;font-size:16px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;">In hóa đơn</button> <button onclick="window.close()" style="padding:10px 30px;font-size:16px;background:#6b7280;color:white;border:none;border-radius:5px;cursor:pointer;">Đóng</button></div></body></html>';
+    var invoiceHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Hóa đơn ' + escapeHtml(o.order_code) + '</title></head><body style="font-family:Arial,sans-serif;padding:20px;max-width:800px;margin:0 auto;"><style>@media print{body{margin:0;padding:0;}@page{margin:10mm;}}</style><div style="text-align:center;margin-bottom:30px;border-bottom:2px solid #dc2626;padding-bottom:20px;"><h1 style="color:#dc2626;margin:0;">AXERON SPORTS</h1><p style="margin:5px 0;">Địa chỉ: 123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">Hotline: 0901 234 567</p></div><h2 style="text-align:center;margin:20px 0;color:#333;">HÓA ĐƠN BÁN HÀNG</h2><p style="text-align:center;margin-bottom:20px;">Mã đơn: <strong>' + escapeHtml(o.order_code) + '</strong> | Ngày: ' + escapeHtml(dateStr) + '</p><div style="margin-bottom:20px;"><p><strong>Khách hàng:</strong> ' + escapeHtml(o.recipient_name) + '</p><p><strong>SĐT:</strong> ' + escapeHtml(o.recipient_phone) + '</p><p><strong>Địa chỉ giao hàng:</strong> ' + escapeHtml(o.shipping_address) + '</p></div><table style="width:100%;border-collapse:collapse;margin-bottom:20px;"><thead><tr style="background:#f3f4f6;"><th style="padding:8px;border:1px solid #ddd;text-align:left;">STT</th><th style="padding:8px;border:1px solid #ddd;text-align:left;">Sản phẩm</th><th style="padding:8px;border:1px solid #ddd;text-align:left;">Phân loại</th><th style="padding:8px;border:1px solid #ddd;text-align:center;">SL</th><th style="padding:8px;border:1px solid #ddd;text-align:right;">Đơn giá</th><th style="padding:8px;border:1px solid #ddd;text-align:right;">Thành tiền</th></tr></thead><tbody>' + itemsHtml + '</tbody></table><div style="text-align:right;"><p>Tạm tính: <strong>' + fc(o.subtotal) + '</strong></p>' + discountLine + '<p>Phí ship: ' + fc(o.shipping_fee) + '</p><p style="font-size:18px;"><strong>TỔNG CỘNG: ' + fc(o.total_amount) + '</strong></p></div><div style="margin-top:30px;text-align:center;"><button onclick="window.print()" style="padding:10px 30px;font-size:16px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;">In hóa đơn</button> <button onclick="window.close()" style="padding:10px 30px;font-size:16px;background:#6b7280;color:white;border:none;border-radius:5px;cursor:pointer;">Đóng</button></div></body></html>';
 
     const w = 800;
     const h = 600;
@@ -853,15 +866,15 @@ function generateAndPrintPackingSlip(o, items) {
     let itemsHtml = '';
     if (items && items.length > 0) {
         for (var i = 0; i < items.length; i++) {
-            itemsHtml += '<tr><td style="padding:10px;border-bottom:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:10px;border-bottom:1px solid #ddd;"><strong>' + (items[i].product_name || 'N/A') + '</strong><br><small>' + (items[i].variant_info || '') + '</small></td><td style="padding:10px;border-bottom:1px solid #ddd;text-align:center;"><strong>' + items[i].quantity + '</strong></td></tr>';
+            itemsHtml += '<tr><td style="padding:10px;border-bottom:1px solid #ddd;">' + (i + 1) + '</td><td style="padding:10px;border-bottom:1px solid #ddd;"><strong>' + escapeHtml(items[i].product_name || 'N/A') + '</strong><br><small>' + escapeHtml(items[i].variant_info || '') + '</small></td><td style="padding:10px;border-bottom:1px solid #ddd;text-align:center;"><strong>' + escapeHtml(items[i].quantity) + '</strong></td></tr>';
         }
     }
 
     var paymentStatusText = o.payment_status === 'paid' ? 'Đã Thanh Toán' : 'Thu Hộ (COD)';
     var totalAmountToCollect = o.payment_status === 'paid' ? '0đ' : new Intl.NumberFormat('vi-VN').format(o.total_amount) + 'đ';
-    var noteHtml = o.note ? `<div style="margin-top:20px;padding:15px;background:#f9f9f9;border:2px dashed #666;border-radius:5px;"><p style="margin:0;"><strong>Ghi chú:</strong> ${o.note}</p></div>` : '';
+    var noteHtml = o.note ? `<div style="margin-top:20px;padding:15px;background:#f9f9f9;border:2px dashed #666;border-radius:5px;"><p style="margin:0;"><strong>Ghi chú:</strong> ${escapeHtml(o.note)}</p></div>` : '';
 
-    var slipHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Phiếu Giao Hàng ' + o.order_code + '</title></head><body style="font-family:Arial,sans-serif;padding:0;margin:0;max-width:100%;"><style>@media print{body{margin:0;padding:10mm;width:100%;} @page{size: A5; margin:0;} .no-print{display:none;} }</style><div style="border:2px solid #000;padding:20px;max-width:600px;margin:0 auto;border-radius:10px;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #ccc;padding-bottom:15px;margin-bottom:15px;"><div><h2 style="margin:0;font-size:24px;">AXERON SPORTS</h2><p style="margin:5px 0 0 0;color:#666;">Phiếu Giao Hàng</p></div><div style="text-align:right;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=' + o.order_code + '" alt="QR" style="display:block;margin-left:auto;"><p style="margin:5px 0 0 0;font-weight:bold;font-size:18px;">' + o.order_code + '</p></div></div><div style="display:flex;justify-content:space-between;margin-bottom:20px;"><div style="width:48%;"><h3>NGƯỜI GỬI:</h3><p style="margin:5px 0;"><strong>Axeron Sports</strong></p><p style="margin:5px 0;">123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">ĐT: 0901 234 567</p></div><div style="width:48%;"><h3>NGƯỜI NHẬN:</h3><p style="margin:5px 0;font-size:18px;"><strong>' + o.recipient_name + '</strong></p><p style="margin:5px 0;font-size:16px;">ĐT: <strong>' + o.recipient_phone + '</strong></p><p style="margin:5px 0;">' + o.shipping_address + '</p></div></div><h3 style="background:#000;color:#fff;padding:8px 10px;margin-bottom:0;">CHI TIẾT ĐƠN HÀNG</h3><table style="width:100%;border-collapse:collapse;margin-bottom:10px;"><thead><tr style="border-bottom:2px solid #000;"><th style="padding:10px;text-align:left;">STT</th><th style="padding:10px;text-align:left;">Sản phẩm</th><th style="padding:10px;text-align:center;">SL</th></tr></thead><tbody>' + itemsHtml + '</tbody></table>' + noteHtml + '<div style="margin-top:20px;border-top:2px solid #000;padding-top:15px;"><div style="display:flex;justify-content:space-between;"><h2 style="margin:0;">TIỀN THU NGƯỜI NHẬN:</h2><h2 style="margin:0;font-size:28px;">' + totalAmountToCollect + '</h2></div><p style="text-align:center;margin-top:5px;font-size:14px;">(' + paymentStatusText + ')</p></div></div><div class="no-print" style="margin-top:30px;text-align:center;"><button onclick="window.print()" style="padding:10px 30px;font-size:16px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;">In phiếu giao hàng</button> <button onclick="window.close()" style="padding:10px 30px;font-size:16px;background:#6b7280;color:white;border:none;border-radius:5px;cursor:pointer;">Đóng</button></div></body></html>';
+    var slipHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Phiếu Giao Hàng ' + escapeHtml(o.order_code) + '</title></head><body style="font-family:Arial,sans-serif;padding:0;margin:0;max-width:100%;"><style>@media print{body{margin:0;padding:10mm;width:100%;} @page{size: A5; margin:0;} .no-print{display:none;} }</style><div style="border:2px solid #000;padding:20px;max-width:600px;margin:0 auto;border-radius:10px;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #ccc;padding-bottom:15px;margin-bottom:15px;"><div><h2 style="margin:0;font-size:24px;">AXERON SPORTS</h2><p style="margin:5px 0 0 0;color:#666;">Phiếu Giao Hàng</p></div><div style="text-align:right;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=' + encodeURIComponent(o.order_code) + '" alt="QR" style="display:block;margin-left:auto;"><p style="margin:5px 0 0 0;font-weight:bold;font-size:18px;">' + escapeHtml(o.order_code) + '</p></div></div><div style="display:flex;justify-content:space-between;margin-bottom:20px;"><div style="width:48%;"><h3>NGƯỜI GỬI:</h3><p style="margin:5px 0;"><strong>Axeron Sports</strong></p><p style="margin:5px 0;">123 Đường Thể thao, Quận 1, TP.HCM</p><p style="margin:5px 0;">ĐT: 0901 234 567</p></div><div style="width:48%;"><h3>NGƯỜI NHẬN:</h3><p style="margin:5px 0;font-size:18px;"><strong>' + escapeHtml(o.recipient_name) + '</strong></p><p style="margin:5px 0;font-size:16px;">ĐT: <strong>' + escapeHtml(o.recipient_phone) + '</strong></p><p style="margin:5px 0;">' + escapeHtml(o.shipping_address) + '</p></div></div><h3 style="background:#000;color:#fff;padding:8px 10px;margin-bottom:0;">CHI TIẾT ĐƠN HÀNG</h3><table style="width:100%;border-collapse:collapse;margin-bottom:10px;"><thead><tr style="border-bottom:2px solid #000;"><th style="padding:10px;text-align:left;">STT</th><th style="padding:10px;text-align:left;">Sản phẩm</th><th style="padding:10px;text-align:center;">SL</th></tr></thead><tbody>' + itemsHtml + '</tbody></table>' + noteHtml + '<div style="margin-top:20px;border-top:2px solid #000;padding-top:15px;"><div style="display:flex;justify-content:space-between;"><h2 style="margin:0;">TIỀN THU NGƯỜI NHẬN:</h2><h2 style="margin:0;font-size:28px;">' + totalAmountToCollect + '</h2></div><p style="text-align:center;margin-top:5px;font-size:14px;">(' + paymentStatusText + ')</p></div></div><div class="no-print" style="margin-top:30px;text-align:center;"><button onclick="window.print()" style="padding:10px 30px;font-size:16px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;">In phiếu giao hàng</button> <button onclick="window.close()" style="padding:10px 30px;font-size:16px;background:#6b7280;color:white;border:none;border-radius:5px;cursor:pointer;">Đóng</button></div></body></html>';
 
     const w = 700;
     const h = 900;

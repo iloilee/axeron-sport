@@ -294,7 +294,7 @@ if (isLoggedIn()) {
                                     $totalColorStock += $variant['stock_quantity'];
                                 }
                             ?>
-                            <button onclick="<?= $isOut ? '' : "selectSize({$variant['variant_id']}, '{$sizeName}', " . ($product['base_price'] + $variant['extra_price']) . ", {$variant['stock_quantity']})" ?>"
+                            <button onclick="<?= $isOut ? '' : "selectSize(" . (int)$variant['variant_id'] . ", " . htmlspecialchars(json_encode($sizeName, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . ", " . ($product['base_price'] + $variant['extra_price']) . ", " . (int)$variant['stock_quantity'] . ")" ?>"
                                     class="w-12 h-12 rounded-full border flex items-center justify-center font-label-lg text-label-lg <?= $isOut ? 'opacity-50 cursor-not-allowed bg-surface-container relative overflow-hidden' : 'hover:border-axeron-red transition-colors text-on-surface-variant ' . ($firstSize && !$isOut ? 'border-2 border-axeron-red bg-axeron-red/5 text-axeron-red font-bold' : 'border border-outline-variant') ?>"
                                     <?= $isOut ? 'disabled' : '' ?>>
                                 <?= htmlspecialchars($sizeName) ?>
@@ -389,7 +389,7 @@ if (isLoggedIn()) {
             <div id="content-description" class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
                 <div class="md:col-span-8 font-body-lg text-body-lg text-on-surface-variant space-y-4">
                     <div class="prose prose-sm md:prose-base max-w-none prose-h3:text-axeron-red prose-h3:mt-8 prose-h3:mb-4 prose-h4:text-on-surface prose-h4:mt-6 prose-h4:mb-2 prose-li:my-1 prose-ul:my-4 prose-p:my-3">
-                        <?= $product['description'] ?? 'Sản phẩm chất lượng cao từ Axeron Sport.' ?>
+                        <?= sanitizeRichHtml($product['description'] ?? 'Sản phẩm chất lượng cao từ Axeron Sport.') ?>
                     </div>
                 </div>
                 <div class="md:col-span-4 bg-surface-container-lowest p-6 rounded-xl border border-outline-variant">
@@ -502,7 +502,8 @@ if (isLoggedIn()) {
                         <div id="review-form-container" class="hidden bg-surface-container-lowest p-6 rounded-xl border border-outline-variant mb-8">
                             <h3 class="font-headline-md text-headline-md text-on-surface mb-4">Đánh giá sản phẩm</h3>
                             <form id="review-form" onsubmit="submitReviewForm(event)">
-                                <input type="hidden" name="product_id" value="<?= $product['product_id'] ?>">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                                <input type="hidden" name="product_id" value="<?= (int)$product['product_id'] ?>">
 
                                 <div class="mb-4">
                                     <label class="block text-on-surface font-medium mb-2">Xếp hạng của bạn</label>
@@ -723,7 +724,12 @@ if (isLoggedIn()) {
                 btn.className = 'w-12 h-12 rounded-full border flex items-center justify-center font-label-lg text-label-lg ' +
                     (isOut ? 'opacity-50 cursor-not-allowed bg-surface-container relative overflow-hidden' : 'hover:border-axeron-red transition-colors text-on-surface-variant ') +
                     (!firstSizeRendered && !isOut ? 'border-2 border-axeron-red bg-axeron-red/5 text-axeron-red font-bold' : 'border border-outline-variant');
-                btn.innerHTML = sizeName + (isOut ? '<div class="absolute w-full h-[1px] bg-outline-variant rotate-45 top-1/2 left-0"></div>' : '');
+                btn.textContent = sizeName;
+                if (isOut) {
+                    var strikeDiv = document.createElement('div');
+                    strikeDiv.className = 'absolute w-full h-[1px] bg-outline-variant rotate-45 top-1/2 left-0';
+                    btn.appendChild(strikeDiv);
+                }
                 
                 if (!isOut) {
                     btn.onclick = function() { selectSize(v.variant_id, sizeName, basePrice + parseFloat(v.extra_price || 0), v.stock_quantity); };
@@ -786,10 +792,11 @@ if (isLoggedIn()) {
                 
                 finalPrice = price - discountAmount;
                 
+                const escPd = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
                 discountHtml = '<div class="flex items-center gap-3">' +
                                new Intl.NumberFormat('vi-VN').format(finalPrice).replace(/,/g, '.') + 'đ' +
                                '<span class="text-on-surface-variant line-through text-lg font-medium">' + new Intl.NumberFormat('vi-VN').format(price).replace(/,/g, '.') + 'đ</span>' +
-                               '<span class="text-xs bg-axeron-red text-white px-2 py-1 rounded-sm uppercase tracking-widest">' + productPromo.promo_name + '</span>' +
+                               '<span class="text-xs bg-axeron-red text-white px-2 py-1 rounded-sm uppercase tracking-widest">' + escPd(productPromo.promo_name) + '</span>' +
                                '</div>';
             } else {
                 discountHtml = new Intl.NumberFormat('vi-VN').format(price).replace(/,/g, '.') + 'đ';
@@ -1106,24 +1113,27 @@ if (isLoggedIn()) {
                     senBadge = '<span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[10px] font-medium ml-2">😐 Trung tính</span>';
                 }
 
+                const escRev = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+                const safeAvatarUrl = (avatarUrl && (/^https?:\/\//i.test(avatarUrl) || (avatarUrl.startsWith('/') && !avatarUrl.startsWith('//')))) ? avatarUrl : '';
+
                 return `
                     <div class="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant mb-4">
                         <div class="flex items-start gap-4">
-                            ${avatarUrl
-                                ? `<img loading="lazy" src="${avatarUrl}" alt="${review.full_name}" class="w-12 h-12 rounded-full object-cover">`
-                                : `<div class="w-12 h-12 rounded-full bg-axeron-red text-white flex items-center justify-center font-bold text-lg">${avatarInitial}</div>`
+                            ${safeAvatarUrl
+                                ? `<img loading="lazy" src="${escRev(safeAvatarUrl)}" alt="${escRev(review.full_name)}" class="w-12 h-12 rounded-full object-cover">`
+                                : `<div class="w-12 h-12 rounded-full bg-axeron-red text-white flex items-center justify-center font-bold text-lg">${escRev(avatarInitial)}</div>`
                             }
                             <div class="flex-1">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="font-semibold text-on-surface">${review.full_name || 'Người dùng'}</span>${senBadge}
-                                    <span class="text-sm text-on-surface-variant ml-auto">${date}</span>
+                                    <span class="font-semibold text-on-surface">${escRev(review.full_name || 'Người dùng')}</span>${senBadge}
+                                    <span class="text-sm text-on-surface-variant ml-auto">${escRev(date)}</span>
                                 </div>
                                 <div class="flex gap-0.5 mb-2">
                                     ${[1,2,3,4,5].map(i => `
-                                        <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' ${i <= review.rating ? 1 : 0}; color: #FFD700;">star</span>
+                                        <span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' ${i <= (Number(review.rating) || 0) ? 1 : 0}; color: #FFD700;">star</span>
                                     `).join('')}
                                 </div>
-                                <p class="text-on-surface-variant">${review.comment}</p>
+                                <p class="text-on-surface-variant">${escRev(review.comment)}</p>
                             </div>
                         </div>
                     </div>

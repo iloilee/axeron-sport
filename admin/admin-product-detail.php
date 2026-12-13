@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (data.related_keywords && data.related_keywords.length > 0) {
             keysContainer.innerHTML = '';
             data.related_keywords.forEach(k => {
-                keysContainer.innerHTML += `<span class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 cursor-default" title="${k.search_count} lượt tìm kiếm">${k.keyword}</span>`;
+                keysContainer.innerHTML += `<span class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 cursor-default" title="${escapeHtml(k.search_count)} lượt tìm kiếm">${escapeHtml(k.keyword)}</span>`;
             });
         } else {
             keysContainer.innerHTML = '<span class="text-gray-400 text-sm">Không có dữ liệu tìm kiếm</span>';
@@ -272,13 +272,13 @@ document.addEventListener('DOMContentLoaded', function() {
             data.bought_together.forEach(bt => {
                 const price = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(bt.base_price || 0);
                 btContainer.innerHTML += `
-                    <a href="admin.php?action=product_detail&id=${bt.product_id}" class="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg group transition-colors">
+                    <a href="admin.php?action=product_detail&id=${Number(bt.product_id) || 0}" class="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg group transition-colors">
                         <div class="flex-1 truncate pr-2">
-                            <p class="text-sm font-medium text-gray-800 group-hover:text-blue-600 truncate">${bt.product_name}</p>
+                            <p class="text-sm font-medium text-gray-800 group-hover:text-blue-600 truncate">${escapeHtml(bt.product_name)}</p>
                             <p class="text-xs text-gray-500">${price}</p>
                         </div>
                         <div class="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-1 rounded">
-                            +${bt.together_count} đơn
+                            +${Number(bt.together_count) || 0} đơn
                         </div>
                     </a>
                 `;
@@ -310,12 +310,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="border-b border-gray-100 last:border-0 pb-3 last:pb-0">
                         <div class="flex justify-between items-start">
                             <div>
-                                <p class="font-medium text-gray-800">${r.full_name || 'Khách'}</p>
+                                <p class="font-medium text-gray-800">${escapeHtml(r.full_name || 'Khách')}</p>
                                 <div class="text-yellow-400 text-sm tracking-widest">${stars}</div>
                             </div>
-                            <span class="text-xs text-gray-400">${date}</span>
+                            <span class="text-xs text-gray-400">${escapeHtml(date)}</span>
                         </div>
-                        <p class="text-sm text-gray-600 mt-1">${r.comment || ''}</p>
+                        <p class="text-sm text-gray-600 mt-1">${escapeHtml(r.comment || '')}</p>
                     </div>
                 `;
             });

@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 
 $db = db();
 $error = '';
@@ -24,18 +25,23 @@ if (isLoggedIn()) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $orderCode = sanitize($_POST['order_code'] ?? '');
-    $phone = sanitize($_POST['phone'] ?? '');
-
-    if (empty($orderCode) || empty($phone)) {
-        $error = 'Vui lòng nhập đầy đủ Mã đơn hàng và Số điện thoại.';
+    checkRateLimit('order_tracking', 10, 300);
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+        $error = 'Yêu cầu không hợp lệ (CSRF). Vui lòng tải lại trang.';
     } else {
-        $order = $db->selectOne("SELECT order_id, guest_token FROM orders WHERE order_code = ? AND recipient_phone = ?", [$orderCode, $phone]);
-        
-        if ($order) {
-            redirect(BASE_URL . '/shop/order-confirmation.php?id=' . $order['order_id'] . '&token=' . $order['guest_token']);
+        $orderCode = sanitize($_POST['order_code'] ?? '');
+        $phone = sanitize($_POST['phone'] ?? '');
+
+        if (empty($orderCode) || empty($phone)) {
+            $error = 'Vui lòng nhập đầy đủ Mã đơn hàng và Số điện thoại.';
         } else {
-            $error = 'Không tìm thấy đơn hàng phù hợp. Vui lòng kiểm tra lại thông tin.';
+            $order = $db->selectOne("SELECT order_id, guest_token FROM orders WHERE order_code = ? AND recipient_phone = ?", [$orderCode, $phone]);
+            
+            if ($order) {
+                redirect(BASE_URL . '/shop/order-confirmation.php?id=' . (int)$order['order_id'] . '&token=' . rawurlencode((string)$order['guest_token']));
+            } else {
+                $error = 'Không tìm thấy đơn hàng phù hợp. Vui lòng kiểm tra lại thông tin.';
+            }
         }
     }
 }
@@ -92,6 +98,7 @@ require_once __DIR__ . '/../includes/head.php';
             <?php endif; ?>
 
             <form class="mt-8 space-y-6" action="" method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                 <div class="rounded-md shadow-sm space-y-4">
                     <div>
                         <label for="order_code" class="block text-sm font-medium text-gray-700 mb-1">Mã đơn hàng</label>

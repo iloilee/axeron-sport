@@ -9,7 +9,19 @@ require_once __DIR__ . '/social-auth-handler.php';
 
 // Kiểm tra xem có mã lỗi trả về không
 if (isset($_GET['error'])) {
-    $_SESSION['error'] = 'Bạn đã hủy quá trình đăng nhập.';
+    unset($_SESSION['oauth_state_google']);
+    setFlash('error', 'Bạn đã hủy quá trình đăng nhập.');
+    header('Location: ' . BASE_URL . '/auth/login.php');
+    exit;
+}
+
+// Xác thực CSRF state parameter
+$expectedState = $_SESSION['oauth_state_google'] ?? '';
+$receivedState = $_GET['state'] ?? '';
+unset($_SESSION['oauth_state_google']);
+
+if (!is_string($receivedState) || $expectedState === '' || !hash_equals($expectedState, $receivedState)) {
+    setFlash('error', 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.');
     header('Location: ' . BASE_URL . '/auth/login.php');
     exit;
 }
@@ -56,13 +68,13 @@ if (isset($_GET['code'])) {
         
         $userData = json_decode($userResponse, true);
         
-        // Kiểm tra xem có lấy được ID và Email không
-        if (isset($userData['id']) && isset($userData['email'])) {
+        // Kiểm tra xem có lấy được ID, Email và Email đã được Google xác thực chưa
+        if (isset($userData['id'], $userData['email']) && !empty($userData['verified_email'])) {
             // Xử lý tạo/đăng nhập user
             handleSocialLogin('google', $userData);
             exit;
         } else {
-            $_SESSION['error'] = 'Không thể lấy thông tin từ Google!';
+            setFlash('error', 'Tài khoản Google chưa xác thực email hoặc không thể lấy thông tin!');
         }
     } else {
         $_SESSION['error'] = 'Lỗi xác thực Token với Google!';

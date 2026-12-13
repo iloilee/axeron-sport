@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Analytics Dashboard - Axeron Sports Shop
  * Trang thống kê và báo cáo

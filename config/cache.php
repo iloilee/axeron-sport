@@ -12,7 +12,7 @@ class Cache {
         if (!$this->useApcu) {
             $this->cacheDir = __DIR__ . '/../storage/cache/';
             if (!is_dir($this->cacheDir)) {
-                @mkdir($this->cacheDir, 0777, true);
+                @mkdir($this->cacheDir, 0750, true);
             }
         }
     }
@@ -39,9 +39,9 @@ class Cache {
         if (file_exists($file)) {
             $data = @file_get_contents($file);
             if ($data) {
-                $cache = @unserialize($data);
-                if ($cache !== false && $cache['expires'] > time()) {
-                    return $cache['data'];
+                $cache = json_decode($data, true);
+                if (is_array($cache) && isset($cache['expires']) && $cache['expires'] > time()) {
+                    return $cache['data'] ?? null;
                 }
             }
             // Expired or corrupt
@@ -61,7 +61,7 @@ class Cache {
             'data' => $data,
             'expires' => time() + $ttl
         ];
-        @file_put_contents($file, serialize($cache));
+        @file_put_contents($file, json_encode($cache, JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
 
     public function delete($key) {

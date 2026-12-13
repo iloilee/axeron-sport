@@ -463,14 +463,14 @@ async function loadData() {
             if (result.data.categories && document.getElementById('filter-category').options.length <= 1) {
                 let catHtml = '<option value="">Tất cả danh mục</option>';
                 result.data.categories.forEach(c => {
-                    catHtml += `<option value="${c.category_id}">${c.category_name}</option>`;
+                    catHtml += `<option value="${Number(c.category_id) || 0}">${escapeHtml(c.category_name)}</option>`;
                 });
                 document.getElementById('filter-category').innerHTML = catHtml;
             }
             if (result.data.brands && document.getElementById('filter-brand').options.length <= 1) {
                 let brandHtml = '<option value="">Tất cả thương hiệu</option>';
                 result.data.brands.forEach(b => {
-                    brandHtml += `<option value="${b.brand_id}">${b.brand_name}</option>`;
+                    brandHtml += `<option value="${Number(b.brand_id) || 0}">${escapeHtml(b.brand_name)}</option>`;
                 });
                 document.getElementById('filter-brand').innerHTML = brandHtml;
             }
@@ -564,7 +564,7 @@ function updateTable(data) {
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 bg-axeron-red rounded-full flex items-center justify-center text-white font-bold text-sm">
-                                        ${c.full_name?.charAt(0).toUpperCase() || '?'}
+                                        ${escapeHtml(c.full_name?.charAt(0).toUpperCase() || '?')}
                                     </div>
                                     <div>
                                         <p class="font-medium text-gray-800">${escapeHtml(c.full_name || 'N/A')}</p>
@@ -576,7 +576,7 @@ function updateTable(data) {
                             <td class="px-4 py-3 font-bold text-green-600">${c.total_spent_formatted || formatCurrency(c.total_spent || 0)}</td>
                             <td class="px-4 py-3 text-gray-500 text-sm">${c.last_order_date ? formatDate(c.last_order_date) : 'N/A'}</td>
                             <td class="px-4 py-3">
-                                <span class="px-2 py-1 rounded-full text-xs ${rankClass}">${c.customer_rank || 'Bình thường'}</span>
+                                <span class="px-2 py-1 rounded-full text-xs ${rankClass}">${escapeHtml(c.customer_rank || 'Bình thường')}</span>
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <a href="admin.php?action=customer_detail&id=${c.user_id}" class="text-blue-600 hover:text-blue-800 font-medium">Xem</a>
@@ -1112,7 +1112,9 @@ function showToast(message, type = 'success') {
         const toast = document.createElement('div');
         const bgColor = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-axeron-blue';
         toast.className = `${bgColor} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3`;
-        toast.innerHTML = `<span>${message}</span>`;
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(message ?? '');
+        toast.appendChild(msgSpan);
 
         container.appendChild(toast);
 
@@ -1156,7 +1158,7 @@ function updateSmartInsights(data) {
     } else if (currentTab === 'products') {
         if (data.product_summary) {
             if (data.product_summary.best_seller_name) {
-                insights.push(`<div class="flex items-start gap-2"><span class="text-red-500 mt-0.5">🔥</span> <span>Sản phẩm <b>${data.product_summary.best_seller_name}</b> đang gánh doanh số tốt nhất.</span></div>`);
+                insights.push(`<div class="flex items-start gap-2"><span class="text-red-500 mt-0.5">🔥</span> <span>Sản phẩm <b>${escapeHtml(data.product_summary.best_seller_name)}</b> đang gánh doanh số tốt nhất.</span></div>`);
             }
             if (data.product_summary.slow_mover_count > 0) {
                 insights.push(`<div class="flex items-start gap-2"><span class="text-orange-500 mt-0.5">📉</span> <span>Có <b>${data.product_summary.slow_mover_count}</b> sản phẩm bán chậm. Cân nhắc xả kho hoặc Flash Sale.</span></div>`);

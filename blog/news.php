@@ -102,7 +102,7 @@ $featuredArticles = $db->select("
             <header class="mb-8">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="px-3 py-1 bg-axeron-red text-white text-sm rounded-full">
-                        <?= ucfirst($article['category']) ?>
+                        <?= htmlspecialchars(ucfirst($article['category']), ENT_QUOTES, 'UTF-8') ?>
                     </span>
                     <span class="text-gray-500 text-sm">
                         <?= $article['published_at'] ? date('d/m/Y', strtotime($article['published_at'])) : '' ?>
@@ -144,7 +144,7 @@ $featuredArticles = $db->select("
 
             <!-- Article Content -->
             <div class="prose prose-lg max-w-none">
-                <?= $article['content'] ?>
+                <?= sanitizeRichHtml($article['content']) ?>
             </div>
 
             <!-- Tags -->
@@ -163,7 +163,7 @@ $featuredArticles = $db->select("
                 <p class="font-semibold mb-4">Chia sẻ bài viết:</p>
                 <div class="flex gap-3">
                     <a href="https://www.facebook.com/sharer/sharer.php?u=<?= urlencode(BASE_URL . '/blog/news.php?slug=' . $article['slug']) ?>"
-                       target="_blank"
+                       target="_blank" rel="noopener noreferrer"
                        class="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-700">
                         <span class="material-symbols-outlined">public</span>
                     </a>
@@ -190,9 +190,9 @@ $featuredArticles = $db->select("
                             Tất cả
                         </a>
                         <?php foreach ($categories as $cat): ?>
-                        <a href="<?= BASE_URL ?>/blog/news.php?category=<?= $cat['category'] ?>"
+                        <a href="<?= BASE_URL ?>/blog/news.php?category=<?= urlencode($cat['category']) ?>"
                            class="px-4 py-2 rounded-full text-sm font-medium transition-colors <?= $category === $cat['category'] ? 'bg-axeron-red text-white' : 'bg-white text-gray-700 hover:bg-gray-100' ?>">
-                            <?= ucfirst($cat['category']) ?> (<?= $cat['count'] ?>)
+                            <?= htmlspecialchars(ucfirst($cat['category']), ENT_QUOTES, 'UTF-8') ?> (<?= (int)$cat['count'] ?>)
                         </a>
                         <?php endforeach; ?>
                     </div>
@@ -202,9 +202,9 @@ $featuredArticles = $db->select("
                     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                         <?php foreach ($articles as $article): ?>
                         <article class="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow group cursor-pointer"
-                                 onclick="window.location.href='<?= BASE_URL ?>/blog/news.php?slug=<?= htmlspecialchars($article['slug']) ?>'">
+                                 onclick="window.location.href='<?= BASE_URL ?>/blog/news.php?slug=<?= urlencode($article['slug']) ?>'">
                             <div class="aspect-[16/10] overflow-hidden bg-gray-100">
-                                <img loading="lazy" src="<?= $article['featured_image'] ?: 'https://placehold.co/600x400/e5e2e1/5b403f?text=Tin+Tuc' ?>"
+                                <img loading="lazy" src="<?= htmlspecialchars(sanitizeSafeUrl($article['featured_image'] ?: 'https://placehold.co/600x400/e5e2e1/5b403f?text=Tin+Tuc', 'https://placehold.co/600x400/e5e2e1/5b403f?text=Tin+Tuc'), ENT_QUOTES, 'UTF-8') ?>"
                                      alt="<?= htmlspecialchars($article['title']) ?>"
                                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             </div>
@@ -233,19 +233,19 @@ $featuredArticles = $db->select("
                     <div class="flex justify-center mt-8">
                         <nav class="flex gap-2">
                             <?php if ($page > 1): ?>
-                            <a href="?page=<?= $page - 1 ?><?= $category ? '&category=' . $category : '' ?>"
+                            <a href="?page=<?= $page - 1 ?><?= $category ? '&category=' . urlencode($category) : '' ?>"
                                class="px-4 py-2 border rounded-lg hover:bg-gray-50">Trước</a>
                             <?php endif; ?>
 
                             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                            <a href="?page=<?= $i ?><?= $category ? '&category=' . $category : '' ?>"
+                            <a href="?page=<?= $i ?><?= $category ? '&category=' . urlencode($category) : '' ?>"
                                class="px-4 py-2 border rounded-lg <?= $i === $page ? 'bg-axeron-red text-white' : 'hover:bg-gray-50' ?>">
                                 <?= $i ?>
                             </a>
                             <?php endfor; ?>
 
                             <?php if ($page < $totalPages): ?>
-                            <a href="?page=<?= $page + 1 ?><?= $category ? '&category=' . $category : '' ?>"
+                            <a href="?page=<?= $page + 1 ?><?= $category ? '&category=' . urlencode($category) : '' ?>"
                                class="px-4 py-2 border rounded-lg hover:bg-gray-50">Sau</a>
                             <?php endif; ?>
                         </nav>

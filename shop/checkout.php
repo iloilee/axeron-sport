@@ -34,8 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $district = sanitize($_POST['district'] ?? '');
     $ward = sanitize($_POST['ward'] ?? '');
     $streetAddress = sanitize($_POST['address'] ?? '');
-    $shippingId = (int)($_POST['shipping'] ?? 1);
     $paymentMethod = sanitize($_POST['payment'] ?? 'cod');
+    if (!in_array($paymentMethod, ['cod', 'payos'], true)) {
+        setFlash('error', 'Phương thức thanh toán không hợp lệ.');
+        redirect(BASE_URL . '/shop/checkout.php');
+    }
     $note = sanitize($_POST['note'] ?? '');
 
     // Validate
@@ -94,19 +97,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     unset($item);
 
-    // Get shipping rate
+    // Resolve shipping rate server-side from province (never trust client shipping_id)
     $shippingMethodId = (int)($_POST['shipping_method'] ?? 1);
-    $shipping = $db->selectOne("SELECT * FROM shipping_prices WHERE shipping_id = ?", [$shippingId]);
+    $shipping = $db->selectOne("SELECT * FROM shipping_prices WHERE province_city = ?", [$province]);
     if (!$shipping) {
-        $shipping = $db->selectOne("SELECT * FROM shipping_prices LIMIT 1");
-        $shippingId = $shipping ? $shipping['shipping_id'] : null;
+        $shipping = $db->selectOne("SELECT * FROM shipping_prices WHERE shipping_id = 1") ?: $db->selectOne("SELECT * FROM shipping_prices LIMIT 1");
     }
+    $shippingId = $shipping ? (int)$shipping['shipping_id'] : null;
     $baseShippingFee = $shipping ? (float)$shipping['base_price'] : 30000;
     
-    $shippingMethod = $db->selectOne("SELECT * FROM shipping_methods WHERE method_id = ?", [$shippingMethodId]);
+    $shippingMethod = $db->selectOne("SELECT * FROM shipping_methods WHERE method_id = ? AND is_active = 1", [$shippingMethodId]);
     if (!$shippingMethod) {
-        $shippingMethod = $db->selectOne("SELECT * FROM shipping_methods LIMIT 1");
-        $shippingMethodId = $shippingMethod ? $shippingMethod['method_id'] : null;
+        $shippingMethod = $db->selectOne("SELECT * FROM shipping_methods WHERE is_active = 1 LIMIT 1");
+        $shippingMethodId = $shippingMethod ? (int)$shippingMethod['method_id'] : null;
     }
     
     $fsSetting = $db->selectOne("SELECT setting_value FROM site_settings WHERE setting_key = 'freeship_threshold'");
@@ -126,34 +129,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Apply promo if exists
+    // Apply promo if exists (re-fetch fresh DB values & enforce per-user limit)
     $promoId = null;
     $rawDiscount = 0;
-    if (isset($_SESSION['checkout_promo'])) {
-        $sessionPromoId = $_SESSION['checkout_promo']['promo_id'];
-        $checkPromo = $db->selectOne("
-            SELECT promo_id FROM promotions 
+    if (isset($_SESSION['checkout_promo']['promo_id'])) {
+        $sessionPromoId = (int) $_SESSION['checkout_promo']['promo_id'];
+        $freshPromo = $db->selectOne("
+            SELECT promo_id, promo_code, discount_type, discount_value, max_discount, min_order_value
+            FROM promotions 
             WHERE promo_id = ? 
             AND is_active = 1 
+            AND type = 'voucher'
             AND start_date <= NOW() 
             AND end_date >= NOW()
             AND (usage_limit IS NULL OR used_count < usage_limit)
         ", [$sessionPromoId]);
-        
-        if (!$checkPromo) {
-            unset($_SESSION['checkout_promo']);
-        } else {
-            $promoId = $sessionPromoId;
-            $promo = $_SESSION['checkout_promo'];
 
-            if ($subtotal >= $promo['min_order_value']) {
-                if ($promo['discount_type'] === 'percent') {
-                    $rawDiscount = $subtotal * ($promo['discount_value'] / 100);
-                    if ($promo['max_discount']) {
-                        $rawDiscount = min($rawDiscount, $promo['max_discount']);
+        $alreadyUsedByUser = false;
+        if ($freshPromo && $userId) {
+            $usedOrder = $db->selectOne(
+                "SELECT 1 FROM orders WHERE user_id = ? AND promo_id = ? AND order_status != 'cancelled' LIMIT 1",
+                [$userId, $sessionPromoId]
+            );
+            $alreadyUsedByUser = !empty($usedOrder);
+        }
+
+        if (!$freshPromo || $alreadyUsedByUser) {
+            unset($_SESSION['checkout_promo']);
+            if ($alreadyUsedByUser) {
+                setFlash('error', 'Bạn đã sử dụng mã khuyến mãi này cho một đơn hàng trước đó.');
+                redirect(BASE_URL . '/shop/checkout.php');
+            }
+        } else {
+            $promoId = (int) $freshPromo['promo_id'];
+            if ($subtotal >= (float) $freshPromo['min_order_value']) {
+                if ($freshPromo['discount_type'] === 'percent') {
+                    $rawDiscount = $subtotal * ((float) $freshPromo['discount_value'] / 100);
+                    if (!empty($freshPromo['max_discount'])) {
+                        $rawDiscount = min($rawDiscount, (float) $freshPromo['max_discount']);
                     }
                 } else {
-                    $rawDiscount = $promo['discount_value'];
+                    $rawDiscount = (float) $freshPromo['discount_value'];
                 }
                 $discountAmount = min($rawDiscount, $subtotal + $shippingFee);
             }
@@ -300,6 +316,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             $result = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
             curl_close($ch);
 
             if ($result) {
@@ -307,14 +324,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($httpCode == 200 && isset($payosResponse['code']) && $payosResponse['code'] == '00') {
                     $checkoutUrl = $payosResponse['data']['checkoutUrl'];
                 } else {
-                    file_put_contents(__DIR__ . '/payos_debug.txt', "HTTP CODE: $httpCode\nRESPONSE: " . print_r($payosResponse, true) . "\nPAYLOAD: " . print_r($payosData, true));
-                    $errorMsg = $payosResponse['desc'] ?? 'Lỗi không xác định từ PayOS';
-                    throw new Exception("Lỗi tạo link thanh toán PayOS: " . $errorMsg);
+                    error_log("PayOS create link error HTTP {$httpCode} for order {$orderId}: " . ($payosResponse['desc'] ?? 'Unknown'));
+                    throw new Exception("Không thể khởi tạo liên kết thanh toán PayOS. Vui lòng thử lại.");
                 }
             } else {
-                $curlError = curl_error($ch);
-                file_put_contents(__DIR__ . '/payos_debug.txt', "CURL ERROR: $curlError\nPAYLOAD: " . print_r($payosData, true));
-                throw new Exception("Không thể kết nối đến PayOS.");
+                error_log("PayOS curl error for order {$orderId}: {$curlError}");
+                throw new Exception("Không thể kết nối đến cổng thanh toán PayOS.");
             }
         }
 
@@ -360,8 +375,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } catch (Exception $e) {
         $db->rollback();
-        file_put_contents(__DIR__ . '/error.log', date('Y-m-d H:i:s') . ' - ' . $e->getMessage() . "\n", FILE_APPEND);
-        setFlash('error', $e->getMessage());
+        error_log('Checkout error: ' . $e->getMessage());
+        setFlash('error', 'Đã xảy ra lỗi trong quá trình đặt hàng. Vui lòng thử lại.');
         redirect(BASE_URL . '/shop/checkout.php');
     }
 }

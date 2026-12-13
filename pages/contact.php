@@ -1,19 +1,24 @@
 <?php
 require_once dirname(__DIR__) . '/config/session.php';
+require_once dirname(__DIR__) . '/config/rate_limit.php';
 $pageTitle = 'Liên hệ';
 
 $successMessage = '';
+$errorMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Basic mock handling of the form
-    $fullname = $_POST['fullname'] ?? '';
-    $phone = $_POST['phone'] ?? '';
-    $email = $_POST['email'] ?? '';
-    $subject = $_POST['subject'] ?? '';
-    $message = $_POST['message'] ?? '';
-    
-    // In a real application, we would save to DB or send an email here.
-    if (!empty($fullname) && !empty($phone) && !empty($subject) && !empty($message)) {
-        $successMessage = "Cảm ơn bạn đã liên hệ! Chúng tôi sẽ phản hồi lại trong thời gian sớm nhất.";
+    checkRateLimit('contact', 5, 300);
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+        $errorMessage = 'Yêu cầu không hợp lệ (CSRF). Vui lòng tải lại trang.';
+    } else {
+        $fullname = $_POST['fullname'] ?? '';
+        $phone = $_POST['phone'] ?? '';
+        $email = $_POST['email'] ?? '';
+        $subject = $_POST['subject'] ?? '';
+        $message = $_POST['message'] ?? '';
+        
+        if (!empty($fullname) && !empty($phone) && !empty($subject) && !empty($message)) {
+            $successMessage = "Cảm ơn bạn đã liên hệ! Chúng tôi sẽ phản hồi lại trong thời gian sớm nhất.";
+        }
     }
 }
 
@@ -55,7 +60,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         <div>
                             <h3 class="font-headline-md text-headline-md mb-2">Trụ sở chính</h3>
                             <p class="font-body-md text-body-md text-on-surface-variant mb-2">123 Nguyễn Trãi, Quận 1, TP.HCM</p>
-                            <a href="https://maps.google.com/?q=123+Nguyễn+Trãi,+Quận+1,+TP.HCM" target="_blank" class="text-axeron-blue hover:text-axeron-red transition-colors inline-flex items-center gap-1 font-medium text-sm">
+                            <a href="https://maps.google.com/?q=123+Nguyễn+Trãi,+Quận+1,+TP.HCM" target="_blank" rel="noopener noreferrer" class="text-axeron-blue hover:text-axeron-red transition-colors inline-flex items-center gap-1 font-medium text-sm">
                                 <span class="material-symbols-outlined text-[16px]">directions</span>
                                 Chỉ đường
                             </a>
@@ -89,15 +94,15 @@ require_once dirname(__DIR__) . '/includes/header.php';
                 <div class="bg-inverse-surface rounded-xl p-8 text-white mt-auto">
                     <h3 class="font-headline-md text-[20px] mb-4">Kết nối với Axeron</h3>
                     <div class="flex gap-4">
-                        <a href="https://axeron.vn" target="_blank" aria-label="Website"
+                        <a href="https://axeron.vn" target="_blank" rel="noopener noreferrer" aria-label="Website"
                             class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-red transition-colors">
                             <span class="material-symbols-outlined">language</span>
                         </a>
-                        <a href="https://zalo.me/19001234" target="_blank" aria-label="Zalo"
+                        <a href="https://zalo.me/19001234" target="_blank" rel="noopener noreferrer" aria-label="Zalo"
                             class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-axeron-blue transition-colors">
                             <span class="material-symbols-outlined">forum</span>
                         </a>
-                        <a href="https://youtube.com/@axeron" target="_blank" aria-label="YouTube"
+                        <a href="https://youtube.com/@axeron" target="_blank" rel="noopener noreferrer" aria-label="YouTube"
                             class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-red-600 transition-colors">
                             <span class="material-symbols-outlined">smart_display</span>
                         </a>
@@ -108,6 +113,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
             <div class="lg:col-span-7 bg-white rounded-xl shadow-[0_4px_24px_rgba(0,0,0,0.04)] border border-surface-variant p-8 md:p-10">
                 <h2 class="font-headline-lg text-headline-lg mb-6 border-b border-surface-variant pb-4">Gửi tin nhắn cho chúng tôi</h2>
                 <form action="contact.php" class="space-y-6" method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
                             <label class="font-label-lg text-label-lg text-on-surface block" for="fullname">Họ và tên *</label>
@@ -155,7 +161,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
             <!-- Map Overlay UI -->
             <div class="absolute top-4 left-4 bg-white p-4 rounded-lg shadow-md border border-surface-variant z-10 hidden md:block max-w-sm pointer-events-auto">
                 <h4 class="font-headline-md text-[18px] mb-1">Axeron Sport HQ</h4>
-                <a href="https://maps.google.com/?q=123+Nguyễn+Trãi,+Quận+1,+TP.HCM" target="_blank" class="font-label-sm text-label-sm text-axeron-blue hover:text-axeron-red transition-colors flex items-center gap-1">
+                <a href="https://maps.google.com/?q=123+Nguyễn+Trãi,+Quận+1,+TP.HCM" target="_blank" rel="noopener noreferrer" class="font-label-sm text-label-sm text-axeron-blue hover:text-axeron-red transition-colors flex items-center gap-1">
                     <span class="material-symbols-outlined text-[16px]">directions</span> Xem đường đi trên Google Maps
                 </a>
             </div>

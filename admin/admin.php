@@ -553,10 +553,13 @@ if ($action === 'dashboard') {
                     <span class="material-symbols-outlined">open_in_new</span>
                     <span>Xem Website</span>
                 </a>
-                <a href="<?= BASE_URL ?>/auth/logout.php" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-red-900">
-                    <span class="material-symbols-outlined">logout</span>
-                    <span>Đăng Xuất</span>
-                </a>
+                <form method="POST" action="<?= BASE_URL ?>/auth/logout.php" class="m-0">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                    <button type="submit" class="w-full text-left sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-red-900">
+                        <span class="material-symbols-outlined">logout</span>
+                        <span>Đăng Xuất</span>
+                    </button>
+                </form>
             </nav>
         </aside>
 
@@ -1269,6 +1272,15 @@ if ($action === 'dashboard') {
         }
 
         // Toast notification (Centered Modal Style)
+        window.escapeHtml = function(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             
@@ -1282,10 +1294,14 @@ if ($action === 'dashboard') {
             const bgColor = 'bg-white';
 
             toast.className = `${bgColor} border border-gray-100 pointer-events-auto px-8 py-6 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex flex-col items-center gap-3 transform transition-all duration-300 scale-95 opacity-0 min-w-[320px] text-center`;
-            toast.innerHTML = `
-                <span class="material-symbols-outlined text-[48px] ${iconColor}">${icon}</span>
-                <span class="text-gray-800 font-semibold text-lg leading-tight">${message}</span>
-            `;
+            const iconEl = document.createElement('span');
+            iconEl.className = `material-symbols-outlined text-[48px] ${iconColor}`;
+            iconEl.textContent = icon;
+            const msgEl = document.createElement('span');
+            msgEl.className = 'text-gray-800 font-semibold text-lg leading-tight';
+            msgEl.textContent = String(message ?? '');
+            toast.appendChild(iconEl);
+            toast.appendChild(msgEl);
 
             container.appendChild(toast);
 
@@ -1332,7 +1348,7 @@ if ($action === 'dashboard') {
                         <span class="material-symbols-outlined text-[40px]">warning</span>
                     </div>
                     <h3 class="text-2xl font-bold text-gray-800 mb-3" style="font-family: 'Montserrat', sans-serif;">Xác nhận thao tác</h3>
-                    <p class="text-gray-500 mb-8 text-base px-4">${message}</p>
+                    <p class="text-gray-500 mb-8 text-base px-4">${window.escapeHtml(message)}</p>
                     <div class="flex justify-center gap-4">
                         <button onclick="closeModal()" class="px-6 py-3 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 font-semibold transition-colors w-32">
                             Hủy bỏ

@@ -80,6 +80,7 @@ if (!empty($requestAction)) {
         'toggle_user_status' => 'users',
         'delete_user' => 'users',
         'get_user' => 'users',
+        'get_user_activity' => 'users',
         
         // reviews
         'update_review_status' => 'reviews',
@@ -119,6 +120,8 @@ if (!empty($requestAction)) {
         'create_promotion' => 'promotions',
         'update_promotion' => 'promotions',
         'delete_promotion' => 'promotions',
+        'toggle_promotion_status' => 'promotions',
+        'extend_promotion' => 'promotions',
         
         // orders
         'get_order' => 'orders',
@@ -139,8 +142,8 @@ if (!empty($requestAction)) {
         'save_featured_order' => 'featured',
     ];
     
-    $requiredSection = $actionPermissions[$requestAction] ?? '';
-    if (!empty($requiredSection) && !hasPermission($requiredSection)) {
+    $requiredSection = $actionPermissions[$requestAction] ?? null;
+    if ($requiredSection === null || !hasPermission($requiredSection)) {
         header('HTTP/1.1 403 Forbidden');
         echo json_encode(['success' => false, 'message' => 'Bạn không có quyền thực hiện thao tác này!']);
         exit;
@@ -150,7 +153,8 @@ if (!empty($requestAction)) {
 try {
     $db = db();
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Lỗi kết nối database: ' . $e->getMessage()]);
+    error_log('Admin API DB Error: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Lỗi kết nối cơ sở dữ liệu.']);
     exit;
 }
 
@@ -458,67 +462,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $response = ['success' => true, 'data' => $data, 'count' => count($data)];
             break;
 
-        // ==================== SHIPPING PRICES ====================
-        case 'add_shipping_price':
-            $province_city = trim($_POST['province_city'] ?? '');
-            $base_price = (float)($_POST['base_price'] ?? 0);
-            $estimated_days = (int)($_POST['estimated_days'] ?? 0);
-
-            if (empty($province_city) || $base_price < 0 || $estimated_days < 0) {
-                $response = ['success' => false, 'message' => 'Dữ liệu không hợp lệ!'];
-                break;
-            }
-
-            // check if exists
-            $exists = $db->selectOne("SELECT shipping_id FROM shipping_prices WHERE province_city = ?", [$province_city]);
-            if ($exists) {
-                $response = ['success' => false, 'message' => 'Tỉnh/Thành phố này đã được cấu hình!'];
-                break;
-            }
-
-            try {
-                $db->insert("INSERT INTO shipping_prices (province_city, base_price, estimated_days) VALUES (?, ?, ?)",
-                    [$province_city, $base_price, $estimated_days]);
-                $response = ['success' => true, 'message' => 'Thêm cấu hình phí vận chuyển thành công!'];
-            } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
-            }
-            break;
-
-        case 'update_shipping_price':
-            $shipping_id = (int)($_POST['shipping_id'] ?? 0);
-            $base_price = (float)($_POST['base_price'] ?? 0);
-            $estimated_days = (int)($_POST['estimated_days'] ?? 0);
-
-            if ($shipping_id <= 0 || $base_price < 0 || $estimated_days < 0) {
-                $response = ['success' => false, 'message' => 'Dữ liệu không hợp lệ!'];
-                break;
-            }
-
-            try {
-                $db->update("UPDATE shipping_prices SET base_price = ?, estimated_days = ? WHERE shipping_id = ?",
-                    [$base_price, $estimated_days, $shipping_id]);
-                $response = ['success' => true, 'message' => 'Cập nhật cấu hình phí vận chuyển thành công!'];
-            } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
-            }
-            break;
-
-        case 'delete_shipping_price':
-            $shipping_id = (int)($_POST['shipping_id'] ?? 0);
-            if ($shipping_id <= 0) {
-                $response = ['success' => false, 'message' => 'ID cấu hình không hợp lệ!'];
-                break;
-            }
-
-            try {
-                $db->delete("DELETE FROM shipping_prices WHERE shipping_id = ?", [$shipping_id]);
-                $response = ['success' => true, 'message' => 'Đã xóa cấu hình phí vận chuyển!'];
-            } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
-            }
-            break;
-
         // ==================== BRANDS ====================
         case 'create_brand':
             $brand_name = trim($_POST['brand_name'] ?? '');
@@ -786,6 +729,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'product_id' => $product_id,
                         'image_url' => $primaryImg['image_url']
                     ]);
+                    $aiHeaders = [];
+                    $aiApiKey = getenv('AI_API_KEY') ?: ($_ENV['AI_API_KEY'] ?? '');
+                    if ($aiApiKey !== '') {
+                        $aiHeaders[] = 'X-API-Key: ' . $aiApiKey;
+                    }
+                    if (!empty($aiHeaders)) {
+                        curl_setopt($ch, CURLOPT_HTTPHEADER, $aiHeaders);
+                    }
                     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
                     curl_setopt($ch, CURLOPT_TIMEOUT, 5); // Timeout 5s
@@ -793,9 +744,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     curl_close($ch);
                 }
 
-                $response = ['success' => true, 'message' => 'Sản phẩm đã được tạo thành công!', 'debug' => $debug_info];
+                $response = ['success' => true, 'message' => 'Sản phẩm đã được tạo thành công!'];
             } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
+                error_log('Admin create_product Error: ' . $e->getMessage());
+                $response = ['success' => false, 'message' => 'Không thể tạo sản phẩm. Vui lòng thử lại.'];
             }
             break;
 
@@ -988,6 +940,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role_id = (int)($_POST['role_id'] ?? 3);
             $is_active = isset($_POST['is_active']) ? 1 : 0;
 
+            $isCallerAdmin = (($_SESSION['role'] ?? '') === 'admin');
+            if ($role_id !== 3 && !$isCallerAdmin) {
+                $response = ['success' => false, 'message' => 'Chỉ Quản trị viên mới có quyền tạo tài khoản nhân viên hoặc Admin!'];
+                break;
+            }
             if ($role_id == 1 && getUserId() != 1) {
                 $response = ['success' => false, 'message' => 'Chỉ có Quản trị viên gốc mới có quyền tạo tài khoản Admin!'];
                 break;
@@ -1051,13 +1008,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role_id = (int)($_POST['role_id'] ?? 3);
             $is_active = isset($_POST['is_active']) ? 1 : 0;
             
+            $isCallerAdmin = (($_SESSION['role'] ?? '') === 'admin');
+            $target_user = $db->selectOne("SELECT role_id FROM users WHERE user_id = ?", [$user_id]);
+            if (!$target_user) {
+                $response = ['success' => false, 'message' => 'Không tìm thấy người dùng!'];
+                break;
+            }
+            if ($user_id === (int) getUserId() && $role_id !== (int) $target_user['role_id']) {
+                $response = ['success' => false, 'message' => 'Không thể tự thay đổi vai trò của chính mình!'];
+                break;
+            }
+            if (($role_id !== 3 || (int) $target_user['role_id'] !== 3) && !$isCallerAdmin) {
+                $response = ['success' => false, 'message' => 'Chỉ Quản trị viên mới có quyền phân quyền hoặc chỉnh sửa tài khoản nhân viên/Admin!'];
+                break;
+            }
             if ($role_id == 1 && getUserId() != 1) {
                 $response = ['success' => false, 'message' => 'Bạn không có quyền thăng cấp tài khoản lên Admin!'];
                 break;
             }
-            
-            $target_user = $db->selectOne("SELECT role_id FROM users WHERE user_id = ?", [$user_id]);
-            if ($target_user && $target_user['role_id'] == 1 && getUserId() != 1) {
+            if ($target_user['role_id'] == 1 && getUserId() != 1) {
                 $response = ['success' => false, 'message' => 'Bạn không có quyền sửa đổi tài khoản của Quản trị viên!'];
                 break;
             }
@@ -1096,8 +1065,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 if (!empty($new_password)) {
                     $password_hash = password_hash($new_password, PASSWORD_DEFAULT);
-                    $db->update("UPDATE users SET full_name = ?, email = ?, phone = ?, role_id = ?, is_active = ?, password_hash = ? WHERE user_id = ?",
-                        [$full_name, $email, $phone, $role_id, $is_active, $password_hash, $user_id]);
+                    $db->update("UPDATE users SET full_name = ?, email = ?, phone = ?, role_id = ?, is_active = ? WHERE user_id = ?",
+                        [$full_name, $email, $phone, $role_id, $is_active, $user_id]);
+                    updatePasswordAndRevokeSessions($user_id, $password_hash, false);
                     $response = ['success' => true, 'message' => 'Thông tin và mật khẩu đã được cập nhật!'];
                 } else {
                     $db->update("UPDATE users SET full_name = ?, email = ?, phone = ?, role_id = ?, is_active = ? WHERE user_id = ?",
@@ -1105,7 +1075,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $response = ['success' => true, 'message' => 'Thông tin người dùng đã được cập nhật!'];
                 }
             } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
+                error_log('Admin update_user Error: ' . $e->getMessage());
+                $response = ['success' => false, 'message' => 'Không thể cập nhật người dùng.'];
             }
             break;
 
@@ -1734,11 +1705,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             try {
+                $targetUser = $db->selectOne("SELECT role_id FROM users WHERE user_id = ?", [$user_id]);
+                if (!$targetUser) {
+                    $response = ['success' => false, 'message' => 'Không tìm thấy người dùng!'];
+                    break;
+                }
+                if ((int) $targetUser['role_id'] !== 3 && ($_SESSION['role'] ?? '') !== 'admin') {
+                    $response = ['success' => false, 'message' => 'Không có quyền khóa đánh giá của tài khoản nhân viên/Admin!'];
+                    break;
+                }
                 $db->update("UPDATE users SET review_banned = ? WHERE user_id = ?", [$action, $user_id]);
                 $msg = $action ? 'Đã khóa quyền đánh giá của tài khoản này!' : 'Đã mở khóa quyền đánh giá cho tài khoản này!';
                 $response = ['success' => true, 'message' => $msg];
             } catch (Exception $e) {
-                $response = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
+                error_log('Admin ban_user_review Error: ' . $e->getMessage());
+                $response = ['success' => false, 'message' => 'Lỗi xử lý yêu cầu.'];
             }
             break;
 
@@ -2012,14 +1993,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            // Validate file type
-            $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/jpg', 'image/svg+xml'];
+            // Validate file type (no SVG)
+            $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/jpg'];
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
             $mime = finfo_file($finfo, $_FILES['logo']['tmp_name']);
             finfo_close($finfo);
 
-            if (!in_array($mime, $allowedTypes)) {
-                $response = ['success' => false, 'message' => 'Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP, SVG)!'];
+            if (!in_array($mime, $allowedTypes, true)) {
+                $response = ['success' => false, 'message' => 'Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)!'];
                 break;
             }
 

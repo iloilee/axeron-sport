@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Brands Management
  */
@@ -35,7 +39,7 @@ $brands = $db->select("SELECT * FROM brands ORDER BY brand_name LIMIT $limit OFF
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <div class="flex items-start justify-between mb-4">
             <?php if ($brand['logo_url']): ?>
-            <img src="<?= $brand['logo_url'] ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" class="h-12 object-contain">
+            <img src="<?= htmlspecialchars(sanitizeSafeUrl($brand['logo_url'], ''), ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES, 'UTF-8') ?>" class="h-12 object-contain">
             <?php else: ?>
             <div class="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
                 <span class="material-symbols-outlined text-gray-400 text-2xl">branding_watermark</span>

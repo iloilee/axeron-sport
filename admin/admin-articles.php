@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin - Articles/News Management
  */
@@ -252,20 +256,20 @@ function renderArticles() {
                 <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
                         ${article.featured_image ? `
-                            <img src="${getImageUrl(article.featured_image)}" alt="" class="w-12 h-12 object-cover rounded-lg bg-gray-100">
+                            <img src="${escapeHtml(getImageUrl(article.featured_image))}" alt="" class="w-12 h-12 object-cover rounded-lg bg-gray-100">
                         ` : `
                             <div class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center">
                                 <span class="material-symbols-outlined text-gray-400">image</span>
                             </div>
                         `}
                         <div>
-                            <p class="font-medium text-gray-800">${article.title}</p>
-                            <p class="text-xs text-gray-500 truncate max-w-md">${article.excerpt || 'Không có tóm tắt'}</p>
+                            <p class="font-medium text-gray-800">${escapeHtml(article.title)}</p>
+                            <p class="text-xs text-gray-500 truncate max-w-md">${escapeHtml(article.excerpt || 'Không có tóm tắt')}</p>
                         </div>
                     </div>
                 </td>
                 <td class="px-4 py-3">
-                    <span class="px-2 py-1 rounded-full text-xs font-medium inline-block whitespace-nowrap ${cat.color}">${cat.text}</span>
+                    <span class="px-2 py-1 rounded-full text-xs font-medium inline-block whitespace-nowrap ${cat.color}">${escapeHtml(cat.text)}</span>
                     ${article.is_featured ? '<span class="ml-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium inline-block whitespace-nowrap">Nổi bật</span>' : ''}
                 </td>
                 <td class="px-4 py-3">
@@ -276,18 +280,18 @@ function renderArticles() {
                     `}
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-500">
-                    ${article.published_at ? new Date(article.published_at).toLocaleDateString('vi-VN') : '-'}
+                    ${article.published_at ? escapeHtml(new Date(article.published_at).toLocaleDateString('vi-VN')) : '-'}
                 </td>
                 <td class="px-4 py-3">
                     <div class="flex gap-1">
-                        <a href="<?= BASE_URL ?>/blog/news.php?slug=${article.slug}" target="_blank"
+                        <a href="<?= BASE_URL ?>/blog/news.php?slug=${encodeURIComponent(article.slug || '')}" target="_blank" rel="noopener noreferrer"
                            class="p-2 hover:bg-gray-100 rounded-lg" title="Xem">
                             <span class="material-symbols-outlined text-gray-600 text-sm">visibility</span>
                         </a>
-                        <button onclick="editArticle(${article.article_id})" class="p-2 hover:bg-gray-100 rounded-lg" title="Sửa">
+                        <button onclick="editArticle(${Number(article.article_id) || 0})" class="p-2 hover:bg-gray-100 rounded-lg" title="Sửa">
                             <span class="material-symbols-outlined text-gray-600 text-sm">edit</span>
                         </button>
-                        <button onclick="deleteArticle(${article.article_id})" class="p-2 hover:bg-red-50 rounded-lg" title="Xóa">
+                        <button onclick="deleteArticle(${Number(article.article_id) || 0})" class="p-2 hover:bg-red-50 rounded-lg" title="Xóa">
                             <span class="material-symbols-outlined text-red-500 text-sm">delete</span>
                         </button>
                     </div>

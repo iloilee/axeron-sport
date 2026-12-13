@@ -38,10 +38,17 @@ define('SMTP_ENCRYPTION', getenv('SMTP_ENCRYPTION') ?: 'tls');
 // Cấu hình OTP
 define('OTP_EXPIRY_MINUTES', 10);
 define('OTP_LENGTH', 6);
-define(
-    'OTP_HMAC_SECRET',
-    getenv('OTP_HMAC_SECRET') ?: hash('sha256', (getenv('DB_PASS') ?: '') . '|' . (getenv('DB_NAME') ?: 'axeron') . '|axeron-otp-hmac')
-);
+$envOtpSecret = trim((string) (getenv('OTP_HMAC_SECRET') ?: ''));
+if ($envOtpSecret === '') {
+    $host = strtolower(trim($_SERVER['HTTP_HOST'] ?? ''));
+    $isLocal = ($host === '' || preg_match('/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/', $host));
+    if (!$isLocal) {
+        error_log('CRITICAL: OTP_HMAC_SECRET is not configured in production environment.');
+        throw new RuntimeException('OTP_HMAC_SECRET must be configured.');
+    }
+    $envOtpSecret = hash('sha256', __DIR__ . '|axeron-local-dev-otp');
+}
+define('OTP_HMAC_SECRET', $envOtpSecret);
 
 /**
  * Gửi email sử dụng PHPMailer

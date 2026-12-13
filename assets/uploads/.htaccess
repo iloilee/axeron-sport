@@ -1,0 +1,12 @@
+# Disable directory browsing and CGI execution
+Options -Indexes -ExecCGI
+
+# Disable execution of scripts and dangerous files (case-insensitive)
+<FilesMatch "(?i)\.(php[0-9]?|phtml|phar|pl|py|jsp|asp|aspx|htm|html|shtml|sh|cgi|svg)$">
+    Require all denied
+</FilesMatch>
+
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>

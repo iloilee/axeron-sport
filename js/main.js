@@ -186,6 +186,7 @@ async function loadCartDrawerItems() {
             let html = '';
             let subtotal = 0;
             
+            const escMain = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
             resultData.items.forEach(item => {
                 const img = window.getImageUrl ? window.getImageUrl(item.image_url) : (item.image_url || 'https://placehold.co/100x100');
                 const priceFormat = new Intl.NumberFormat('vi-VN').format(item.unit_price).replace(/,/g, '.') + 'đ';
@@ -194,13 +195,13 @@ async function loadCartDrawerItems() {
                 
                 html += `
                     <div class="flex gap-4 border border-outline-variant p-3 rounded-xl relative group bg-surface-container-lowest hover:border-axeron-red/50 transition-colors">
-                        <img src="${img}" alt="${item.product_name}" class="w-20 h-20 object-cover rounded-md bg-surface-container">
+                        <img src="${escMain(img)}" alt="${escMain(item.product_name)}" class="w-20 h-20 object-cover rounded-md bg-surface-container">
                         <div class="flex-1 flex flex-col justify-between">
                             <div class="pr-6">
-                                <h4 class="font-headline-sm text-sm text-on-surface line-clamp-2 leading-tight mb-1">${item.product_name}</h4>
+                                <h4 class="font-headline-sm text-sm text-on-surface line-clamp-2 leading-tight mb-1">${escMain(item.product_name)}</h4>
                                 <div class="text-xs text-on-surface-variant flex gap-2">
-                                    ${item.color ? `<span>Màu: <strong class="text-on-surface">${item.color}</strong></span>` : ''}
-                                    ${item.size ? `<span>Size: <strong class="text-on-surface">${item.size}</strong></span>` : ''}
+                                    ${item.color ? `<span>Màu: <strong class="text-on-surface">${escMain(item.color)}</strong></span>` : ''}
+                                    ${item.size ? `<span>Size: <strong class="text-on-surface">${escMain(item.size)}</strong></span>` : ''}
                                 </div>
                             </div>
                             <div class="flex items-center justify-between mt-2">
@@ -357,10 +358,14 @@ function showToast(message, type = 'success') {
     const icon = type === 'success' ? 'check_circle' : type === 'error' ? 'error' : 'info';
 
     toast.className = `${bgColor} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3 animate-toast`;
-    toast.innerHTML = `
-        <span class="material-symbols-outlined">${icon}</span>
-        <span class="font-body-md">${message}</span>
-    `;
+    const iconEl = document.createElement('span');
+    iconEl.className = 'material-symbols-outlined';
+    iconEl.textContent = icon;
+    const msgEl = document.createElement('span');
+    msgEl.className = 'font-body-md';
+    msgEl.textContent = String(message ?? '');
+    toast.appendChild(iconEl);
+    toast.appendChild(msgEl);
 
     container.appendChild(toast);
 

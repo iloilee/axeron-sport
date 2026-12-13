@@ -53,7 +53,12 @@ try {
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($historical_data));
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    $aiHeaders = ['Content-Type: application/json'];
+    $aiApiKey = getenv('AI_API_KEY') ?: ($_ENV['AI_API_KEY'] ?? '');
+    if ($aiApiKey !== '') {
+        $aiHeaders[] = 'X-API-Key: ' . $aiApiKey;
+    }
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $aiHeaders);
     
     // Đặt timeout 30s vì model Prophet có thể mất vài giây để train
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
@@ -63,7 +68,9 @@ try {
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     
     if (curl_errno($ch)) {
-        throw new Exception("Lỗi kết nối Python Server: " . curl_error($ch));
+        error_log('Forecast Python curl error: ' . curl_error($ch));
+        curl_close($ch);
+        throw new Exception("Không thể kết nối đến dịch vụ dự báo AI.");
     }
     curl_close($ch);
 
@@ -108,6 +115,6 @@ try {
     error_log("Forecast API error: " . $e->getMessage());
     echo json_encode([
         'status' => 'error',
-        'error' => $e->getMessage()
+        'error' => 'Đã xảy ra lỗi khi tạo dự báo doanh thu.'
     ]);
 }

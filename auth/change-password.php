@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 require_once __DIR__ . '/../includes/auth-ui-helpers.php';
 
 // Require login to access
@@ -17,6 +18,7 @@ $success = '';
 
 // Xử lý form đổi mật khẩu
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    checkRateLimit('change_password_' . $userId, 5, 300);
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
         $error = 'Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.';
     } else {
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Kiểm tra mật khẩu hiện tại
         $user = $db->selectOne("SELECT password_hash FROM users WHERE user_id = ?", [$userId]);
 
-        if (!$user || !password_verify($currentPassword, $user['password_hash'])) {
+        if (!$user || empty($user['password_hash']) || !password_verify($currentPassword, $user['password_hash'])) {
             $error = 'Mật khẩu hiện tại không đúng';
         } else {
             // Cập nhật mật khẩu mới và thu hồi toàn bộ phiên đăng nhập khác

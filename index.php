@@ -296,7 +296,7 @@ if ($flashSalePromo) {
                             <img loading="lazy" src="<?= htmlspecialchars(getImageUrl($brand['logo_url'], '')) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" class="h-6 md:h-9 object-contain opacity-80 hover:opacity-100" />
                         <?php else: ?>
                             <div class="h-6 md:h-9 flex items-center justify-center font-label-lg text-on-surface-variant font-black tracking-wider italic uppercase opacity-80 hover:opacity-100">
-                                <?= $brand['brand_name'] ?>
+                                <?= htmlspecialchars($brand['brand_name'], ENT_QUOTES, 'UTF-8') ?>
                             </div>
                         <?php endif; ?>
                     </a>
@@ -811,17 +811,6 @@ if ($flashSalePromo) {
     <?php include __DIR__ . '/includes/footer.php'; ?>
 
     <script src="<?= BASE_URL ?>/js/main.min.js?v=<?= filemtime(__DIR__ . '/js/main.min.js') ?>"></script>
-    <script>
-        console.log("Checking slider...");
-        console.log("Total slides found:", document.querySelectorAll('[id^="slide-"]').length);
-        setInterval(() => {
-            console.log("Is window.nextSlide defined?", typeof window.nextSlide);
-            console.log("Current slide opacity classes:", 
-                document.getElementById('slide-1')?.className.includes('opacity-100'),
-                document.getElementById('slide-2')?.className.includes('opacity-100')
-            );
-        }, 4000);
-    </script>
 
     <script>
 

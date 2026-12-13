@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Promotions Management
  */
@@ -12,6 +16,9 @@ $offset = ($currentPage - 1) * $limit;
 
 $search = $_GET['search'] ?? '';
 $statusFilter = $_GET['status'] ?? 'all';
+if (!in_array($statusFilter, ['all', 'active', 'upcoming', 'expired', 'inactive'], true)) {
+    $statusFilter = 'all';
+}
 
 $where = "WHERE 1=1";
 $params = [];
@@ -166,7 +173,7 @@ $all_products = $db->select("SELECT product_id, product_name FROM products WHERE
             </div>
             <button type="submit" class="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium">Tìm</button>
             <?php if($search): ?>
-                <a href="?action=promotions&status=<?= $statusFilter ?>" class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors rounded-lg font-medium whitespace-nowrap shadow-sm">Xóa lọc</a>
+                <a href="?action=promotions&status=<?= urlencode($statusFilter) ?>" class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors rounded-lg font-medium whitespace-nowrap shadow-sm">Xóa lọc</a>
             <?php endif; ?>
         </form>
         
@@ -220,7 +227,7 @@ $all_products = $db->select("SELECT product_id, product_name FROM products WHERE
                     <td class="px-4 py-3">
                         <div class="font-medium text-gray-800"><?= htmlspecialchars($promo['promo_name']) ?></div>
                         <?php if ($promo['promo_code']): ?>
-                            <button onclick="copyPromoCode('<?= htmlspecialchars($promo['promo_code']) ?>', this)" 
+                            <button onclick="copyPromoCode('<?= htmlspecialchars($promo['promo_code'], ENT_QUOTES, 'UTF-8') ?>', this)" 
                                     class="relative group flex items-center gap-1.5 mt-1.5 px-2.5 py-1 bg-white hover:bg-blue-50 border border-gray-200 hover:border-blue-300 rounded-full transition-all duration-200 shadow-sm"
                                     title="Click để copy mã">
                                 <span class="material-symbols-outlined !text-[13px] text-gray-400 group-hover:text-blue-500 transition-colors">content_copy</span>
@@ -502,11 +509,11 @@ function openPromotionModal(promoId = null) {
         let html = '';
         if (source === 'products') {
             allProducts.forEach(p => {
-                html += `<label class="flex items-center gap-2 mb-2"><input type="checkbox" name="${name}" value="${p.product_id}" class="w-4 h-4 text-axeron-red rounded"> <span class="text-sm truncate">${p.product_name}</span></label>`;
+                html += `<label class="flex items-center gap-2 mb-2"><input type="checkbox" name="${escapeHtml(name)}" value="${Number(p.product_id) || 0}" class="w-4 h-4 text-axeron-red rounded"> <span class="text-sm truncate">${escapeHtml(p.product_name)}</span></label>`;
             });
         } else if (source === 'categories') {
             allCategories.forEach(c => {
-                html += `<label class="flex items-center gap-2 mb-2"><input type="checkbox" name="${name}" value="${c.category_id}" class="w-4 h-4 text-axeron-red rounded"> <span class="text-sm">${c.category_name}</span></label>`;
+                html += `<label class="flex items-center gap-2 mb-2"><input type="checkbox" name="${escapeHtml(name)}" value="${Number(c.category_id) || 0}" class="w-4 h-4 text-axeron-red rounded"> <span class="text-sm">${escapeHtml(c.category_name)}</span></label>`;
             });
         }
         container.innerHTML = html || '<p class="text-gray-500 text-sm">Không có dữ liệu</p>';

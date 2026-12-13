@@ -287,10 +287,14 @@ if (!empty($_SESSION['register_redirect'])) {
             const bgColor = 'bg-white';
 
             toast.className = `${bgColor} border border-gray-100 pointer-events-auto px-8 py-6 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex flex-col items-center gap-3 transform transition-all duration-300 scale-95 opacity-0 min-w-[320px] text-center`;
-            toast.innerHTML = `
-                <span class="material-symbols-outlined text-[48px] ${iconColor}">${icon}</span>
-                <span class="text-gray-800 font-semibold text-lg leading-tight">${message}</span>
-            `;
+            const iconEl = document.createElement('span');
+            iconEl.className = `material-symbols-outlined text-[48px] ${iconColor}`;
+            iconEl.textContent = icon;
+            const msgEl = document.createElement('span');
+            msgEl.className = 'text-gray-800 font-semibold text-lg leading-tight';
+            msgEl.textContent = String(message ?? '');
+            toast.appendChild(iconEl);
+            toast.appendChild(msgEl);
 
             container.appendChild(toast);
 

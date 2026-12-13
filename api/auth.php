@@ -15,7 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 require_once __DIR__ . '/../config/turnstile.php';
+
+checkRateLimit('auth_api', 20, 60);
 
 $input = json_decode(file_get_contents('php://input'), true);
 
@@ -35,6 +38,11 @@ switch ($action) {
         ajaxRegister($input);
         break;
     case 'logout':
+        if (!verifyCsrfToken(getRequestCsrfToken(is_array($input) ? $input : null))) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Yêu cầu không hợp lệ (CSRF)']);
+            exit;
+        }
         logoutUser();
         echo json_encode(['success' => true, 'message' => 'Đăng xuất thành công']);
         break;

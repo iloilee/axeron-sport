@@ -1,7 +1,7 @@
 import os
 import pymysql
 import requests
-import pickle
+import numpy as np
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
@@ -21,17 +21,26 @@ preprocess_image = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
-FEATURE_FILE = 'image_features.pkl'
+FEATURE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'image_features.npz')
 
 def load_image_features():
     if os.path.exists(FEATURE_FILE):
-        with open(FEATURE_FILE, 'rb') as f:
-            return pickle.load(f)
+        with np.load(FEATURE_FILE, allow_pickle=False) as data:
+            ids = data['ids'].tolist()
+            vecs = data['vectors']
+            return {str(pid): vecs[i] for i, pid in enumerate(ids)}
     return {}
 
 def save_image_features(features):
-    with open(FEATURE_FILE, 'wb') as f:
-        pickle.dump(features, f)
+    if not features:
+        ids = np.array([], dtype='<U32')
+        vectors = np.empty((0, 2048), dtype=np.float32)
+    else:
+        ids = np.array([str(k) for k in features.keys()], dtype='<U32')
+        vectors = np.stack([np.asarray(v, dtype=np.float32) for v in features.values()])
+    tmp_file = FEATURE_FILE + '.tmp.npz'
+    np.savez(tmp_file, ids=ids, vectors=vectors)
+    os.replace(tmp_file, FEATURE_FILE)
 
 def extract_image_vector(image):
     img_t = preprocess_image(image.convert('RGB'))

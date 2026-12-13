@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin - Site Settings Management
  */
@@ -180,50 +184,53 @@ function renderSettingsGroup(group, container) {
 
     container.innerHTML = groupSettings.map(setting => {
         const value = setting.setting_value || '';
-        const id = 'setting_' + setting.setting_key;
+        const safeValue = escapeHtml(value);
+        const safeKey = escapeHtml(setting.setting_key);
+        const safeDesc = escapeHtml(setting.description || '');
+        const id = 'setting_' + safeKey;
 
         let inputHtml = '';
 
         switch (setting.setting_type) {
             case 'textarea':
                 inputHtml = `
-                    <textarea id="${id}" name="${setting.setting_key}" rows="3"
+                    <textarea id="${id}" name="${safeKey}" rows="3"
                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none"
-                              placeholder="${setting.description || ''}">${value}</textarea>
+                              placeholder="${safeDesc}">${safeValue}</textarea>
                 `;
                 break;
             case 'image':
                 inputHtml = `
                     <div class="flex gap-3">
                         <div class="flex-1">
-                            <input type="text" id="${id}" name="${setting.setting_key}" value="${value}"
+                            <input type="text" id="${id}" name="${safeKey}" value="${safeValue}"
                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none"
                                    placeholder="URL hoặc upload ảnh"
-                                   onchange="const p = document.getElementById('preview_${setting.setting_key}'); if(this.value) { p.src = getImageUrl(this.value); p.classList.remove('hidden'); } else { p.classList.add('hidden'); }">
+                                   onchange="const p = document.getElementById('preview_${safeKey}'); if(this.value) { p.src = getImageUrl(this.value); p.classList.remove('hidden'); } else { p.classList.add('hidden'); }">
                         </div>
-                        <button type="button" onclick="openImageUpload('${setting.setting_key}')"
+                        <button type="button" onclick="openImageUpload('${safeKey}')"
                                 class="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg border border-gray-300">
                             <span class="material-symbols-outlined text-gray-600">upload</span>
                         </button>
                     </div>
-                    <img id="preview_${setting.setting_key}" src="${value ? getImageUrl(value) : ''}" alt="" class="mt-2 max-h-24 rounded-lg border border-gray-200 ${value ? '' : 'hidden'}">
+                    <img id="preview_${safeKey}" src="${value ? escapeHtml(getImageUrl(value)) : ''}" alt="" class="mt-2 max-h-24 rounded-lg border border-gray-200 ${value ? '' : 'hidden'}">
                 `;
                 break;
             case 'boolean':
                 inputHtml = `
                     <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" id="${id}" name="${setting.setting_key}" value="1" ${value ? 'checked' : ''}
+                        <input type="checkbox" id="${id}" name="${safeKey}" value="1" ${value ? 'checked' : ''}
                                class="w-4 h-4 rounded text-axeron-red">
-                        <span class="text-sm text-gray-600">${setting.description || 'Bật/Tắt'}</span>
+                        <span class="text-sm text-gray-600">${safeDesc || 'Bật/Tắt'}</span>
                     </label>
                 `;
                 break;
             default:
                 inputHtml = `
                     <input type="${setting.setting_type === 'number' ? 'number' : 'text'}"
-                           id="${id}" name="${setting.setting_key}" value="${value}"
+                           id="${id}" name="${safeKey}" value="${safeValue}"
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-axeron-red outline-none"
-                           placeholder="${setting.description || ''}">
+                           placeholder="${safeDesc}">
                 `;
         }
 

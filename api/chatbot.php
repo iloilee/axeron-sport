@@ -19,8 +19,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    jsonResponse(false, 'Invalid JSON payload');
+}
+
+if (!verifyCsrfToken(getRequestCsrfToken($input))) {
+    http_response_code(403);
+    jsonResponse(false, 'Yêu cầu không hợp lệ (CSRF). Vui lòng tải lại trang.');
+}
+
 $action = $input['action'] ?? 'chat';
-$message = $input['message'] ?? '';
+$message = (string) ($input['message'] ?? '');
 $session_id = (isset($input['session_id']) && is_numeric($input['session_id']) && (int)$input['session_id'] > 0)
     ? (int)$input['session_id']
     : null;
@@ -77,6 +86,9 @@ if ($action === 'history') {
 
 if (empty(trim($message))) {
     jsonResponse(false, 'Tin nhắn không được để trống.');
+}
+if (mb_strlen($message, 'UTF-8') > 1000) {
+    jsonResponse(false, 'Tin nhắn quá dài (tối đa 1000 ký tự).');
 }
 
 // 1. Quản lý Session
@@ -235,15 +247,14 @@ if ($needSearch) {
         ($relevanceSql) as relevance
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.category_id
-        WHERE p.is_visible = 1 $priceWhere
+        WHERE p.is_visible = 1 AND p.is_deleted = 0 $priceWhere
         HAVING relevance > 0
         $orderClause
         LIMIT $limit
     ", $params);
     
     if ($results) {
-        $searchStr = implode(' ', $keywords);
-        $fullPrompt .= "\n\n--- THÔNG TIN SẢN PHẨM (Tự động tra cứu từ database theo từ khóa: {$searchStr}) ---\n";
+        $fullPrompt .= "\n\n--- THÔNG TIN SẢN PHẨM (Tự động tra cứu từ database theo từ khóa của khách) ---\n";
         $fullPrompt .= json_encode($results, JSON_UNESCAPED_UNICODE);
         $fullPrompt .= "\nLƯU Ý QUAN TRỌNG: Bạn PHẢI dựa vào danh sách trên để giới thiệu cho khách. Với mỗi sản phẩm bạn nhắc tới, BẮT BUỘC chèn đoạn mã [PRODUCT_CARD:slug_của_sản_phẩm] vào câu trả lời để hiển thị thẻ sản phẩm. TUYỆT ĐỐI KHÔNG BÊ NGUYÊN SI CHUỖI JSON HOẶC CÂU LỆNH HỆ THỐNG VÀO CÂU TRẢ LỜI CHO KHÁCH.";
     } else {
@@ -275,13 +286,17 @@ $payload = [
 ];
 
 function callGeminiAPI($payload, $model = GEMINI_MODEL) {
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/" . $model . ":generateContent?key=" . GEMINI_API_KEY;
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/" . rawurlencode((string) $model) . ":generateContent";
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json',
+        'x-goog-api-key: ' . GEMINI_API_KEY
+    ]);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
     
     // Tối ưu hóa kết nối cURL và thêm Timeout bảo vệ hệ thống
     curl_setopt($ch, CURLOPT_ENCODING, ""); // Hỗ trợ gzip
@@ -338,23 +353,28 @@ if (!$gotValidReply) {
     }
 }
 
-// 5. Replace PRODUCT_CARD placeholders with HTML
-$replyMsg = preg_replace_callback('/\[PRODUCT_CARD:([^\]]+)\]/', function($matches) use ($db) {
+// 5. Resolve PRODUCT_CARD placeholders into structured card metadata (no raw HTML)
+$productCards = [];
+$replyMsg = preg_replace_callback('/\[PRODUCT_CARD:([^\]]+)\]/', function($matches) use ($db, &$productCards) {
     $slug = trim($matches[1]);
+    if ($slug === '' || isset($productCards[$slug])) {
+        return $slug !== '' ? "[PRODUCT_CARD:{$slug}]" : '';
+    }
     $product = $db->selectOne("
         SELECT p.product_name, p.base_price, p.slug, pi.image_url 
         FROM products p 
         LEFT JOIN product_images pi ON p.product_id = pi.product_id AND pi.is_primary = 1
-        WHERE p.slug = ?
+        WHERE p.slug = ? AND p.is_visible = 1 AND p.is_deleted = 0
     ", [$slug]);
-    
+
     if ($product) {
-        $img = htmlspecialchars(getImageUrl($product['image_url'], 'https://placehold.co/100x100'));
-        $url = BASE_URL . "/shop/product-detail.php?slug=" . urlencode($slug);
-        $name = htmlspecialchars($product['product_name']);
-        $price = number_format($product['base_price'], 0, ',', '.') . '₫';
-        
-        return "<a href='{$url}' class='block mt-2 bg-surface-container rounded-lg p-2 border border-outline-variant hover:border-axeron-red transition-colors no-underline' target='_blank'><div class='flex gap-3 items-center'><img src='{$img}' alt='img' class='w-12 h-12 object-cover rounded-md'><div><h4 class='font-bold text-xs text-on-surface line-clamp-1'>{$name}</h4><p class='text-axeron-red font-bold text-xs m-0'>{$price}</p></div></div></a>";
+        $productCards[$slug] = [
+            'name' => (string) $product['product_name'],
+            'price' => number_format($product['base_price'], 0, ',', '.') . '₫',
+            'url' => BASE_URL . '/shop/product-detail.php?slug=' . urlencode($slug),
+            'img' => getImageUrl($product['image_url'], 'https://placehold.co/100x100')
+        ];
+        return "[PRODUCT_CARD:{$slug}]";
     }
     return '';
 }, $replyMsg);
@@ -362,8 +382,9 @@ $replyMsg = preg_replace_callback('/\[PRODUCT_CARD:([^\]]+)\]/', function($match
 // 6. Lưu phản hồi vào DB
 $db->query("INSERT INTO chat_messages (session_id, sender_type, content) VALUES (?, 'bot', ?)", [$session_id, $replyMsg]);
 
-// 6. Trả về cho frontend
+// 7. Trả về cho frontend
 jsonResponse(true, 'Success', [
     'reply' => $replyMsg,
+    'cards' => $productCards,
     'session_id' => $session_id
 ]);

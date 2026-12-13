@@ -17,8 +17,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Đảm bảo Database class luôn sẵn sàng (cần cho remember cookie)
+// Đảm bảo Database class và Security helpers luôn sẵn sàng
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/security.php';
 
 // Định nghĩa hằng số cho remember me
 if (!defined('REMEMBER_COOKIE_NAME')) define('REMEMBER_COOKIE_NAME', 'axeron_remember');
@@ -152,15 +153,44 @@ function updatePasswordAndRevokeSessions($userId, $newPasswordHash, $keepCurrent
     }
 }
 
+function isSecureRequest(): bool {
+    if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+        (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')) {
+        return true;
+    }
+    $host = strtolower(trim($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host !== '' && !preg_match('/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/', $host)) {
+        return true;
+    }
+    return false;
+}
+
 function logoutUser() {
-    // Xoá remember token trong DB và cookie
-    clearRememberCookie();
-    unset($_SESSION['user_id']);
-    unset($_SESSION['full_name']);
-    unset($_SESSION['email']);
-    unset($_SESSION['role']);
-    unset($_SESSION['avatar_url']);
-    session_destroy();
+    // Xoá remember token trong DB cho user đang đăng nhập và xoá cookie trên trình duyệt
+    clearRememberCookie(true);
+    $_SESSION = [];
+
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $params['path'] ?? '/',
+            'domain' => $params['domain'] ?? '',
+            'secure' => (bool) ($params['secure'] ?? isSecureRequest()),
+            'httponly' => (bool) ($params['httponly'] ?? true),
+            'samesite' => $params['samesite'] ?? 'Lax'
+        ]);
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+
+    // Khởi tạo phiên mới sạch để hỗ trợ setFlash() sau khi đăng xuất
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    session_regenerate_id(true);
 }
 
 /**
@@ -179,7 +209,7 @@ function setRememberCookie($userId) {
     $cookieValue = $userId . ':' . $token;
     $expiry = time() + (REMEMBER_COOKIE_DAYS * 24 * 60 * 60);
     $path = '/'; // Cookie áp dụng cho toàn site
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    $secure = isSecureRequest();
 
     setcookie(REMEMBER_COOKIE_NAME, $cookieValue, [
         'expires' => $expiry,
@@ -191,26 +221,20 @@ function setRememberCookie($userId) {
 }
 
 /**
- * Xoá cookie "Ghi nhớ đăng nhập" và token trong DB
+ * Xoá cookie "Ghi nhớ đăng nhập" (chỉ xoá token trong DB cho user đã xác thực khi logout)
  */
-function clearRememberCookie() {
-    if (isset($_COOKIE[REMEMBER_COOKIE_NAME])) {
-        // Xoá token trong DB
-        $parts = explode(':', $_COOKIE[REMEMBER_COOKIE_NAME], 2);
-        if (count($parts) === 2) {
-            $userId = (int) $parts[0];
-            if ($userId > 0) {
-                try {
-                    $db = Database::getInstance();
-                    $db->update("UPDATE users SET remember_token = NULL WHERE user_id = ?", [$userId]);
-                } catch (Exception $e) {
-                    // Bỏ qua lỗi DB khi logout
-                }
-            }
+function clearRememberCookie(bool $clearDbForCurrentUser = false) {
+    if ($clearDbForCurrentUser && isLoggedIn()) {
+        try {
+            $db = Database::getInstance();
+            $db->update("UPDATE users SET remember_token = NULL WHERE user_id = ?", [(int) getUserId()]);
+        } catch (Exception $e) {
+            // Bỏ qua lỗi DB khi logout
         }
+    }
 
-        // Xoá cookie
-        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    if (isset($_COOKIE[REMEMBER_COOKIE_NAME])) {
+        $secure = isSecureRequest();
         setcookie(REMEMBER_COOKIE_NAME, '', [
             'expires' => time() - 3600,
             'path' => '/',
@@ -438,7 +462,7 @@ function generateCsrfToken() {
  * CSRF Protection - Xác thực token
  */
 function verifyCsrfToken($token) {
-    if (empty($_SESSION['csrf_token']) || empty($token)) {
+    if (empty($_SESSION['csrf_token']) || !is_string($token) || $token === '') {
         return false;
     }
     return hash_equals($_SESSION['csrf_token'], $token);

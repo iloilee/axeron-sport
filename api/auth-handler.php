@@ -13,6 +13,7 @@ checkRateLimit('auth_api', 20, 60);
 
 $db = db();
 $input = $_POST;
+$safeOldInput = array_diff_key($input, array_flip(['password', 'confirm_password', 'new_password', 'current_password', 'csrf_token', 'cf-turnstile-response']));
 $email = sanitize($input['email'] ?? '');
 $password = $input['password'] ?? '';
 $action = $input['action'] ?? '';
@@ -26,7 +27,7 @@ if ($action === 'login') {
 
     $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'login', $_SERVER['REMOTE_ADDR'] ?? null);
     if (!$ts['ok']) {
-        $_SESSION['old_input'] = $input;
+        $_SESSION['old_input'] = $safeOldInput;
         setFlash('error', $ts['error']);
         axRedirect(BASE_URL . '/auth/login.php');
     }
@@ -46,7 +47,7 @@ if ($action === 'login') {
     ", [$email]);
 
     if (!$user) {
-        $_SESSION['old_input'] = $input;
+        $_SESSION['old_input'] = $safeOldInput;
         setFlash('error', 'Email hoặc mật khẩu không đúng');
         axRedirect(BASE_URL . '/auth/login.php');
     }
@@ -109,9 +110,9 @@ if ($action === 'login') {
     }
 
     // Kiểm tra mật khẩu
-    if (!password_verify($password, $user['password_hash'])) {
+    if (empty($user['password_hash']) || !password_verify($password, $user['password_hash'])) {
         $attempts = $user['login_attempts'] + 1;
-        $_SESSION['old_input'] = $input;
+        $_SESSION['old_input'] = $safeOldInput;
         if ($attempts >= 5) {
             $db->update(
                 "UPDATE users SET login_attempts = ?, locked_until = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE user_id = ?",
@@ -119,11 +120,11 @@ if ($action === 'login') {
             );
             $_SESSION['lockout_remaining'] = 900;
             error_log("SECURITY ALERT: Account locked due to brute-force for email: $email from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
-            setFlash('error', 'Tài khoản bị khóa.');
+            setFlash('error', 'Email hoặc mật khẩu không đúng.');
         } else {
             $db->update("UPDATE users SET login_attempts = ? WHERE user_id = ?", [$attempts, $user['user_id']]);
             error_log("SECURITY WARNING: Failed login attempt for email: $email from IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'UNKNOWN'));
-            setFlash('error', 'Email hoặc mật khẩu không đúng (' . $attempts . '/5)');
+            setFlash('error', 'Email hoặc mật khẩu không đúng.');
         }
         axRedirect(BASE_URL . '/auth/login.php');
     }
@@ -175,9 +176,9 @@ if ($action === 'login') {
     updateCartCount();
     setFlash('success', 'Chào mừng ' . $user['full_name'] . '!');
 
-    // Xử lý redirect sau khi đăng nhập
+    // Xử lý redirect sau khi đăng nhập (chỉ cho phép đường dẫn nội bộ / same-origin)
     $redirect = $input['redirect'] ?? '';
-    if (!empty($redirect) && filter_var($redirect, FILTER_VALIDATE_URL)) {
+    if (!empty($redirect) && isSafeRedirectUrl($redirect)) {
         axRedirect($redirect);
     }
     axRedirect(rtrim(BASE_URL, '/') . '/');
@@ -192,7 +193,7 @@ if ($action === 'register') {
 
     $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'register', $_SERVER['REMOTE_ADDR'] ?? null);
     if (!$ts['ok']) {
-        $_SESSION['old_input'] = $input;
+        $_SESSION['old_input'] = $safeOldInput;
         setFlash('error', $ts['error']);
         axRedirect(BASE_URL . '/auth/register.php');
     }
@@ -220,20 +221,20 @@ if ($action === 'register') {
     if ($password !== $confirmPassword) $errors[] = 'Mật khẩu xác nhận không khớp';
 
     if ($errors) {
-        $_SESSION['old_input'] = $input;
+        $_SESSION['old_input'] = $safeOldInput;
         setFlash('error', implode('. ', $errors));
         axRedirect(BASE_URL . '/auth/register.php');
     }
 
     if ($db->selectOne("SELECT user_id FROM users WHERE email = ?", [$email])) {
-        $_SESSION['old_input'] = $input;
-        setFlash('error', 'Email đã được sử dụng');
+        $_SESSION['old_input'] = $safeOldInput;
+        setFlash('error', 'Email hoặc số điện thoại đã được sử dụng');
         axRedirect(BASE_URL . '/auth/register.php');
     }
 
     if ($db->selectOne("SELECT user_id FROM users WHERE phone = ?", [$phone])) {
-        $_SESSION['old_input'] = $input;
-        setFlash('error', 'Số điện thoại đã được sử dụng');
+        $_SESSION['old_input'] = $safeOldInput;
+        setFlash('error', 'Email hoặc số điện thoại đã được sử dụng');
         axRedirect(BASE_URL . '/auth/register.php');
     }
 
@@ -272,7 +273,7 @@ if ($action === 'register') {
     sendMailHubTemplate($email, 'verify_email', ['otp' => $otpCode], 'vi', $subject, $fallbackBody);
 
     $redirect = $input['redirect'] ?? '';
-    if (!empty($redirect) && filter_var($redirect, FILTER_VALIDATE_URL)) {
+    if (!empty($redirect) && isSafeRedirectUrl($redirect)) {
         $_SESSION['register_redirect'] = $redirect;
     }
 
@@ -289,7 +290,13 @@ if ($action === 'resend_register_otp') {
         axRedirect(BASE_URL . '/auth/verify-register-otp.php');
     }
 
-    $targetEmail = sanitize($_SESSION['reg_email'] ?? $email);
+    $ts = verifyTurnstileToken($input['cf-turnstile-response'] ?? null, 'resend_register_otp', $_SERVER['REMOTE_ADDR'] ?? null);
+    if (!$ts['ok']) {
+        setFlash('error', $ts['error']);
+        axRedirect(BASE_URL . '/auth/verify-register-otp.php');
+    }
+
+    $targetEmail = sanitize($_SESSION['reg_email'] ?? '');
     if (empty($targetEmail) || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
         setFlash('error', 'Phiên xác thực không hợp lệ.');
         axRedirect(BASE_URL . '/auth/login.php');
@@ -610,8 +617,11 @@ if ($action === 'verify_register_otp') {
 
         $targetRedirect = BASE_URL . '/';
         if (!empty($_SESSION['register_redirect'])) {
-            $targetRedirect = $_SESSION['register_redirect'];
+            $candidateRedirect = $_SESSION['register_redirect'];
             unset($_SESSION['register_redirect']);
+            if (isSafeRedirectUrl($candidateRedirect)) {
+                $targetRedirect = $candidateRedirect;
+            }
         }
         axRedirect($targetRedirect);
 

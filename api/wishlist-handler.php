@@ -9,10 +9,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Kiểm tra CSRF token
-$headers = getallheaders();
-$csrfToken = $_POST['csrf_token'] ?? $headers['X-CSRF-Token'] ?? '';
+// Kiểm tra CSRF token (case-insensitive header support)
+$csrfToken = getRequestCsrfToken();
 if (!verifyCsrfToken($csrfToken)) {
+    http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Yêu cầu không hợp lệ (CSRF)']);
     exit;
 }
@@ -34,8 +34,8 @@ if ($action === 'toggle') {
         exit;
     }
 
-    // Kiểm tra sản phẩm có tồn tại không
-    $product = $db->selectOne("SELECT product_id FROM products WHERE product_id = ?", [$productId]);
+    // Kiểm tra sản phẩm có tồn tại và hiển thị không
+    $product = $db->selectOne("SELECT product_id FROM products WHERE product_id = ? AND is_visible = 1 AND is_deleted = 0", [$productId]);
     if (!$product) {
         echo json_encode(['success' => false, 'message' => 'Sản phẩm không tồn tại']);
         exit;

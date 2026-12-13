@@ -424,10 +424,14 @@ $isGuestCancelRequested = (strpos($order['note'] ?? '', '[Yêu cầu hủy từ 
                 const iconName = type === 'success' ? 'check_circle' : 'error';
 
                 toast.className = `${bgColor} border border-gray-100 pointer-events-auto px-8 py-6 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex flex-col items-center gap-3 transform transition-all duration-300 scale-95 opacity-0 min-w-[320px] text-center`;
-                toast.innerHTML = `
-                    <span class="material-symbols-outlined text-5xl ${iconColor}">${iconName}</span>
-                    <span class="text-gray-800 font-medium text-lg">${message}</span>
-                `;
+                const iconEl = document.createElement('span');
+                iconEl.className = `material-symbols-outlined text-5xl ${iconColor}`;
+                iconEl.textContent = iconName;
+                const msgEl = document.createElement('span');
+                msgEl.className = 'text-gray-800 font-medium text-lg';
+                msgEl.textContent = String(message ?? '');
+                toast.appendChild(iconEl);
+                toast.appendChild(msgEl);
 
                 container.appendChild(toast);
 

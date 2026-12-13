@@ -1,5 +1,10 @@
 import os
+import hmac
 import json
+import threading
+import ipaddress
+import socket
+from urllib.parse import urlparse
 import pymysql
 import numpy as np
 import pandas as pd
@@ -8,7 +13,6 @@ from flask import Flask, request, jsonify
 from sentence_transformers import SentenceTransformer
 from transformers import pipeline
 from dotenv import load_dotenv, find_dotenv
-import pickle
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
@@ -21,6 +25,19 @@ from io import BytesIO
 load_dotenv(find_dotenv())
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5MB max request payload
+Image.MAX_IMAGE_PIXELS = 25_000_000  # Chống decompression bomb
+
+AI_API_KEY = os.environ.get('AI_API_KEY', '').strip()
+FEATURE_LOCK = threading.Lock()
+ALLOWED_REMOTE_IMAGE_HOSTS = {'res.cloudinary.com'}
+
+@app.before_request
+def verify_api_key():
+    if AI_API_KEY:
+        provided = request.headers.get('X-API-Key', '')
+        if not provided or not hmac.compare_digest(provided, AI_API_KEY):
+            return jsonify({'error': 'Unauthorized'}), 401
 
 # Tắt log spam của Prophet (cmdstanpy) 
 import logging
@@ -46,17 +63,39 @@ preprocess_image = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
-FEATURE_FILE = 'image_features.pkl'
+FEATURE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'image_features.npz')
+LEGACY_PKL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'image_features.pkl')
 
 def load_image_features():
-    if os.path.exists(FEATURE_FILE):
-        with open(FEATURE_FILE, 'rb') as f:
-            return pickle.load(f)
+    with FEATURE_LOCK:
+        if os.path.exists(FEATURE_FILE):
+            with np.load(FEATURE_FILE, allow_pickle=False) as data:
+                ids = data['ids'].tolist()
+                vecs = data['vectors']
+                return {str(pid): vecs[i] for i, pid in enumerate(ids)}
+        if os.path.exists(LEGACY_PKL_FILE):
+            import pickle
+            with open(LEGACY_PKL_FILE, 'rb') as f:
+                legacy = pickle.load(f)
+            if isinstance(legacy, dict) and legacy:
+                save_image_features_unlocked(legacy)
+                return {str(k): np.asarray(v, dtype=np.float32) for k, v in legacy.items()}
     return {}
 
+def save_image_features_unlocked(features):
+    if not features:
+        ids = np.array([], dtype='<U32')
+        vectors = np.empty((0, 2048), dtype=np.float32)
+    else:
+        ids = np.array([str(k) for k in features.keys()], dtype='<U32')
+        vectors = np.stack([np.asarray(v, dtype=np.float32) for v in features.values()])
+    tmp_file = FEATURE_FILE + '.tmp.npz'
+    np.savez(tmp_file, ids=ids, vectors=vectors)
+    os.replace(tmp_file, FEATURE_FILE)
+
 def save_image_features(features):
-    with open(FEATURE_FILE, 'wb') as f:
-        pickle.dump(features, f)
+    with FEATURE_LOCK:
+        save_image_features_unlocked(features)
 
 def extract_image_vector(image):
     """Biến đổi file ảnh (PIL Image) thành 1 mảng numpy vector 2048 chiều"""
@@ -120,9 +159,11 @@ def reload_vectors():
 
 @app.route('/api/search', methods=['GET'])
 def search_similar_products():
-    keyword = request.args.get('keyword', '')
+    keyword = (request.args.get('keyword', '') or '').strip()
     if not keyword:
         return jsonify({'error': 'Vui lòng cung cấp từ khóa'}), 400
+    if len(keyword) > 200:
+        return jsonify({'error': 'Từ khóa quá dài'}), 400
     
     if VECTOR_CACHE['embeddings'] is None or len(VECTOR_CACHE['embeddings']) == 0:
         return jsonify({'error': 'Database vectors not loaded'}), 500
@@ -165,20 +206,24 @@ def search_similar_products():
 # Endpoint dự phòng vẫn giữ lại để tương thích
 @app.route('/api/embed', methods=['GET'])
 def get_embedding():
-    keyword = request.args.get('keyword', '')
+    keyword = (request.args.get('keyword', '') or '').strip()
     if not keyword:
         return jsonify({'error': 'Vui lòng cung cấp từ khóa'}), 400
+    if len(keyword) > 200:
+        return jsonify({'error': 'Từ khóa quá dài'}), 400
     vector = model.encode(keyword).tolist()
     return jsonify({'vector': vector})
 
 @app.route('/analyze_sentiment', methods=['POST'])
 def analyze():
     try:
-        data = request.get_json()
-        text = data.get('text', '')
+        data = request.get_json(silent=True) or {}
+        text = (data.get('text', '') or '').strip()
         
         if not text:
             return jsonify({"error": "Không có nội dung bình luận"}), 400
+        if len(text) > 2000:
+            text = text[:2000]
 
         # Đưa đoạn text vào mô hình PhoBERT để dự đoán
         result = sentiment_analyzer(text)[0]
@@ -203,14 +248,17 @@ def analyze():
         })
 
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        print(f"Sentiment error: {str(e)}", flush=True)
+        return jsonify({"error": "Internal server error"}), 500
 
 @app.route('/forecast_revenue', methods=['POST'])
 def forecast():
     try:
-        data = request.get_json()
-        if not data or len(data) < 10:
+        data = request.get_json(silent=True)
+        if not isinstance(data, list) or len(data) < 10:
             return jsonify({"error": "Cần ít nhất 10 ngày dữ liệu để dự báo"}), 400
+        if len(data) > 365:
+            data = data[-365:]
 
         df = pd.DataFrame(data)
         
@@ -237,40 +285,77 @@ def forecast():
         return future_data.to_json(orient='records')
 
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        print(f"Forecast error: {str(e)}", flush=True)
+        return jsonify({"error": "Internal server error"}), 500
 
 # ================= VISUAL SEARCH ROUTES =================
+
+def is_safe_remote_image_url(url_str: str) -> bool:
+    try:
+        parsed = urlparse(url_str)
+        if parsed.scheme.lower() != 'https':
+            return False
+        host = (parsed.hostname or '').lower()
+        if host not in ALLOWED_REMOTE_IMAGE_HOSTS:
+            return False
+        # Verify resolved IP is public
+        for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
+            ip_obj = ipaddress.ip_address(info[4][0])
+            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
 
 @app.route('/index_image', methods=['POST'])
 def index_image():
     """Admin gọi API này khi thêm sản phẩm mới để AI học hình ảnh"""
-    product_id = request.form.get('product_id')
-    image_url = request.form.get('image_url')
-    
-    if not product_id:
-        return jsonify({"error": "Thiếu product_id"}), 400
+    raw_product_id = request.form.get('product_id', '')
+    image_url = (request.form.get('image_url') or '').strip()
+
+    try:
+        pid_int = int(raw_product_id)
+        if pid_int <= 0:
+            raise ValueError()
+    except (TypeError, ValueError):
+        return jsonify({"error": "product_id không hợp lệ"}), 400
+    product_id = str(pid_int)
 
     try:
         # Nếu gửi file lên
         if 'file' in request.files:
             file = request.files['file']
             img = Image.open(file)
-        # Hoặc nếu gửi URL (từ thư mục cục bộ hoặc cloudinary)
+            img.verify()
+            file.seek(0)
+            img = Image.open(file)
+        # Hoặc nếu gửi URL (chỉ cho phép Cloudinary HTTPS hoặc thư mục uploads cục bộ)
         elif image_url:
-            if image_url.startswith('http'):
-                response = requests.get(image_url)
+            if image_url.lower().startswith(('http://', 'https://')):
+                if not is_safe_remote_image_url(image_url):
+                    return jsonify({"error": "URL ảnh không nằm trong danh sách cho phép"}), 400
+                response = requests.get(image_url, timeout=5, allow_redirects=False)
+                response.raise_for_status()
+                if len(response.content) > 5 * 1024 * 1024:
+                    return jsonify({"error": "Ảnh vượt quá giới hạn 5MB"}), 400
                 img = Image.open(BytesIO(response.content))
             else:
-                # Local file path
-                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                img_path = os.path.join(base_dir, image_url.lstrip('/'))
+                base_dir = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                allowed_dirs = [
+                    os.path.realpath(os.path.join(base_dir, 'assets', 'uploads')),
+                    os.path.realpath(os.path.join(base_dir, 'uploads')),
+                ]
+                rel_path = image_url.lstrip('/\\')
+                img_path = os.path.realpath(os.path.join(base_dir, rel_path))
+                if not any(img_path.startswith(d + os.sep) for d in allowed_dirs) or not os.path.isfile(img_path):
+                    return jsonify({"error": "Đường dẫn ảnh không hợp lệ"}), 400
                 img = Image.open(img_path)
         else:
             return jsonify({"error": "Thiếu file hoặc image_url"}), 400
 
         vector = extract_image_vector(img)
         features = load_image_features()
-        features[product_id] = vector # Lưu vector vào dict
+        features[product_id] = vector
         save_image_features(features)
         
         print(f"Action: Index Image | Product ID: {product_id}", flush=True)
@@ -278,7 +363,7 @@ def index_image():
         
     except Exception as e:
         print(f"Error indexing image: {str(e)}", flush=True)
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Internal server error"}), 500
 
 @app.route('/search_image', methods=['POST'])
 def search_image():
@@ -319,16 +404,11 @@ def search_image():
         
     except Exception as e:
         print(f"Error visual search: {str(e)}", flush=True)
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Internal server error"}), 500
 
 if __name__ == '__main__':
-    # Load database into memory first time
-    # (Đã gọi load_vectors_from_db ở trên nên không cần gọi lại, nhưng cứ để đây nếu muốn reload)
-    
-    # Run the server using Waitress (Production server)
     from waitress import serve
     print(" * Serving Flask app 'app' (Production Mode via Waitress)")
-    print(" * Running on all addresses (0.0.0.0)")
     print(" * Running on http://127.0.0.1:5000")
     print("Press CTRL+C to quit")
-    serve(app, host='0.0.0.0', port=5000)
+    serve(app, host='127.0.0.1', port=5000)

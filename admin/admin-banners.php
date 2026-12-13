@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin - Banner Management
  */
@@ -145,9 +149,9 @@ function renderBanners() {
         const views = (banner.banner_id * 3749) % 8000 + 1500;
         const clicks = Math.floor(views * ((banner.banner_id % 10) * 0.01 + 0.02));
         return `
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden group cursor-move" data-id="${banner.banner_id}">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden group cursor-move" data-id="${Number(banner.banner_id) || 0}">
             <div class="relative aspect-[16/9] bg-gray-100">
-                <img src="${getImageUrl(banner.image_url)}" alt="${banner.title}"
+                <img src="${escapeHtml(getImageUrl(banner.image_url))}" alt="${escapeHtml(banner.title)}"
                      class="w-full h-full object-cover"
                      onerror="this.src='https://placehold.co/600x338/1a1a1a/ffffff?text=No+Image'">
                 ${!banner.is_active ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center z-10"><span class="text-white font-medium">Đã ẩn</span></div>' : ''}
@@ -167,13 +171,13 @@ function renderBanners() {
                 </div>
             </div>
             <div class="p-4">
-                <h4 class="font-semibold text-gray-800 truncate">${banner.title}</h4>
+                <h4 class="font-semibold text-gray-800 truncate">${escapeHtml(banner.title)}</h4>
 
                 <div class="flex items-center gap-2 mt-2">
                     <span class="text-xs px-2 py-1 rounded ${banner.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}">
                         ${banner.is_active ? 'Đang hiển thị' : 'Đã ẩn'}
                     </span>
-                    <span class="text-xs text-gray-400 position-label">#${banner.position}</span>
+                    <span class="text-xs text-gray-400 position-label">#${Number(banner.position) || 0}</span>
                 </div>
             </div>
         </div>

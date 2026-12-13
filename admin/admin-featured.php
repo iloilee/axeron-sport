@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Featured Products Management - Drag and Drop Reordering
  */
@@ -92,7 +96,7 @@ $featuredProducts = $db->select("
                         </td>
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-3">
-                                <img src="<?= $product['image_url'] ?? 'https://placehold.co/60x60' ?>"
+                                <img src="<?= htmlspecialchars(sanitizeSafeUrl($product['image_url'] ?? 'https://placehold.co/60x60', 'https://placehold.co/60x60'), ENT_QUOTES, 'UTF-8') ?>"
                                      alt="" class="w-12 h-12 object-cover rounded-lg bg-gray-100">
                                 <div class="min-w-0">
                                     <p class="font-medium text-gray-800 truncate max-w-xs md:max-w-md"><?= htmlspecialchars($product['product_name']) ?></p>
@@ -104,7 +108,7 @@ $featuredProducts = $db->select("
                         <td class="px-6 py-4 text-sm text-gray-600"><?= htmlspecialchars($product['brand_name'] ?? 'N/A') ?></td>
                         <td class="px-6 py-4 text-sm font-medium text-axeron-red"><?= formatPrice($product['base_price']) ?></td>
                         <td class="px-6 py-4">
-                            <button type="button" onclick="removeFeaturedProduct(<?= $product['product_id'] ?>, '<?= htmlspecialchars($product['product_name']) ?>')"
+                            <button type="button" onclick="removeFeaturedProduct(<?= (int)$product['product_id'] ?>, <?= htmlspecialchars(json_encode($product['product_name'], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"
                                     class="px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg transition-colors inline-flex items-center gap-1 text-xs font-semibold">
                                 <span class="material-symbols-outlined text-sm">delete</span>
                             </button>
@@ -213,10 +217,10 @@ function renderSearchResults(products) {
         item.className = 'p-3 flex items-center justify-between hover:bg-gray-50 transition-colors';
         item.innerHTML = `
             <div class="flex flex-col min-w-0 pr-4">
-                <span class="font-medium text-gray-800 text-sm truncate">${p.product_name}</span>
-                <span class="text-xs text-gray-500">${p.category_name || 'N/A'} • ${new Intl.NumberFormat('vi-VN').format(p.base_price)}₫</span>
+                <span class="font-medium text-gray-800 text-sm truncate">${escapeHtml(p.product_name)}</span>
+                <span class="text-xs text-gray-500">${escapeHtml(p.category_name || 'N/A')} • ${new Intl.NumberFormat('vi-VN').format(p.base_price)}₫</span>
             </div>
-            <button onclick="addFeaturedProduct(${p.product_id})" class="px-3 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-semibold transition-colors flex items-center gap-1">
+            <button onclick="addFeaturedProduct(${Number(p.product_id) || 0})" class="px-3 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-semibold transition-colors flex items-center gap-1">
                 <span class="material-symbols-outlined text-xs">add</span> Thêm
             </button>
         `;

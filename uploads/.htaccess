@@ -1,10 +1,12 @@
-# Disable execution of scripts
-<FilesMatch "\.(php|php3|php4|php5|phtml|pl|py|jsp|asp|htm|shtml|sh|cgi)$">
+# Disable directory browsing and CGI execution
+Options -Indexes -ExecCGI
+
+# Disable execution of scripts and dangerous files (case-insensitive)
+<FilesMatch "(?i)\.(php[0-9]?|phtml|phar|pl|py|jsp|asp|aspx|htm|html|shtml|sh|cgi|svg)$">
     Require all denied
 </FilesMatch>
 
-# Force display as text if executed
-AddType text/plain .php .php3 .phtml
-
-# Disable directory browsing
-Options -Indexes
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>

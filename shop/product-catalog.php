@@ -133,6 +133,14 @@ if (isset($_FILES['search_image']) && $_FILES['search_image']['error'] == 0) {
         $ch = curl_init('http://127.0.0.1:5000/search_image');
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, ['file' => $cfile]);
+        $aiHeaders = [];
+        $aiApiKey = getenv('AI_API_KEY') ?: ($_ENV['AI_API_KEY'] ?? '');
+        if ($aiApiKey !== '') {
+            $aiHeaders[] = 'X-API-Key: ' . $aiApiKey;
+        }
+        if (!empty($aiHeaders)) {
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $aiHeaders);
+        }
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
         curl_setopt($ch, CURLOPT_TIMEOUT, 3);
@@ -143,9 +151,10 @@ if (isset($_FILES['search_image']) && $_FILES['search_image']['error'] == 0) {
             $responseData = json_decode($response, true);
             if (is_array($responseData)) {
                 foreach ($responseData as $sp) {
-                    if (isset($sp['product_id'])) {
-                        $semanticProductIds[] = $sp['product_id'];
-                        $semanticScoreMap[$sp['product_id']] = $sp['score'] ?? 0;
+                    $pid = (int) ($sp['product_id'] ?? 0);
+                    if ($pid > 0) {
+                        $semanticProductIds[] = $pid;
+                        $semanticScoreMap[$pid] = (float) ($sp['score'] ?? 0);
                     }
                 }
             }
@@ -158,6 +167,14 @@ if (isset($_FILES['search_image']) && $_FILES['search_image']['error'] == 0) {
         
         // Sử dụng cURL để gọi API (Timeout 3s)
         $ch = curl_init($apiUrl);
+        $aiHeaders = [];
+        $aiApiKey = getenv('AI_API_KEY') ?: ($_ENV['AI_API_KEY'] ?? '');
+        if ($aiApiKey !== '') {
+            $aiHeaders[] = 'X-API-Key: ' . $aiApiKey;
+        }
+        if (!empty($aiHeaders)) {
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $aiHeaders);
+        }
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
         curl_setopt($ch, CURLOPT_TIMEOUT, 3);
@@ -170,13 +187,18 @@ if (isset($_FILES['search_image']) && $_FILES['search_image']['error'] == 0) {
             $responseData = json_decode($response, true);
             if (isset($responseData['results']) && is_array($responseData['results'])) {
                 foreach ($responseData['results'] as $sp) {
-                    $semanticProductIds[] = $sp['id'];
-                    $semanticScoreMap[$sp['id']] = $sp['score'];
+                    $pid = (int) ($sp['id'] ?? 0);
+                    if ($pid > 0) {
+                        $semanticProductIds[] = $pid;
+                        $semanticScoreMap[$pid] = (float) ($sp['score'] ?? 0);
+                    }
                 }
             }
         }
     }
 }
+
+$semanticProductIds = array_values(array_unique(array_filter(array_map('intval', $semanticProductIds), fn($id) => $id > 0)));
 
 if ($search || !empty($semanticProductIds)) {
     if (!empty($semanticProductIds)) {
@@ -248,7 +270,10 @@ $orderBy = match($sortBy) {
 
 // Ghi đè sắp xếp nếu dùng AI Search (Sort by Relevance)
 if (($search || !empty($semanticProductIds)) && !empty($semanticProductIds) && $sortBy == 'popular') {
-    $orderBy = "FIELD(p.product_id, " . implode(',', $semanticProductIds) . ")";
+    $safeOrderIds = array_values(array_filter(array_map('intval', $semanticProductIds), fn($id) => $id > 0));
+    if (!empty($safeOrderIds)) {
+        $orderBy = "FIELD(p.product_id, " . implode(',', $safeOrderIds) . ")";
+    }
 }
 
 // Get products

@@ -480,10 +480,13 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                         </div>
                         
                         <hr class="border-outline-variant my-1">
-                        <a href="<?= BASE_URL ?>/auth/logout.php" class="block px-4 py-3 text-sm text-error hover:bg-error-container transition-colors rounded-b-lg">
-                            <span class="material-symbols-outlined text-lg align-middle mr-2">logout</span>
-                            Đăng xuất
-                        </a>
+                        <form method="POST" action="<?= BASE_URL ?>/auth/logout.php" class="m-0">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                            <button type="submit" class="w-full text-left block px-4 py-3 text-sm text-error hover:bg-error-container transition-colors rounded-b-lg">
+                                <span class="material-symbols-outlined text-lg align-middle mr-2">logout</span>
+                                Đăng xuất
+                            </button>
+                        </form>
                     </div>
                 </div>
             <?php else: ?>
@@ -634,9 +637,12 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                 <span class="material-symbols-outlined text-lg">admin_panel_settings</span> Trang quản trị
             </a>
             <?php endif; ?>
-            <a href="<?= BASE_URL ?>/auth/logout.php" class="flex items-center gap-3 py-2.5 text-sm text-red-500 hover:text-red-700">
-                <span class="material-symbols-outlined text-lg">logout</span> Đăng xuất
-            </a>
+            <form method="POST" action="<?= BASE_URL ?>/auth/logout.php" class="m-0">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                <button type="submit" class="w-full text-left flex items-center gap-3 py-2.5 text-sm text-red-500 hover:text-red-700">
+                    <span class="material-symbols-outlined text-lg">logout</span> Đăng xuất
+                </button>
+            </form>
             <?php else: ?>
             <a href="<?= BASE_URL ?>/auth/login.php" class="flex items-center gap-3 py-2.5 text-sm text-gray-700 hover:text-axeron-red">
                 <span class="material-symbols-outlined text-lg">login</span> Đăng nhập
@@ -779,6 +785,7 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                     const res = await fetch(`<?= BASE_URL ?>/api/products.php?action=autocomplete&keyword=${encodeURIComponent(keyword)}`);
                     const data = await res.json();
                     
+                    const escHeader = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
                     if (data.success && (data.data.categories.length > 0 || data.data.products.length > 0)) {
                         let html = '';
                         
@@ -786,9 +793,9 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                         if (data.data.categories.length > 0) {
                             html += `<div class="px-4 py-2 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider rounded-t-xl">Danh mục</div>`;
                             data.data.categories.forEach(c => {
-                                html += `<a href="<?= BASE_URL ?>/shop/product-catalog.php?category=${c.slug}" class="block px-4 py-2 hover:bg-red-50 hover:text-axeron-red transition-colors text-sm text-gray-700">
+                                html += `<a href="<?= BASE_URL ?>/shop/product-catalog.php?category=${encodeURIComponent(c.slug || '')}" class="block px-4 py-2 hover:bg-red-50 hover:text-axeron-red transition-colors text-sm text-gray-700">
                                             <span class="material-symbols-outlined text-[16px] align-middle mr-2">category</span>
-                                            ${c.category_name}
+                                            ${escHeader(c.category_name)}
                                          </a>`;
                             });
                         }
@@ -797,11 +804,11 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                         if (data.data.products.length > 0) {
                             html += `<div class="px-4 py-2 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider border-t">Sản phẩm gợi ý</div>`;
                             data.data.products.forEach(p => {
-                                html += `<a href="<?= BASE_URL ?>/shop/product-detail.php?slug=${p.slug}" class="flex items-center gap-3 px-4 py-2 hover:bg-red-50 transition-colors">
-                                            <img src="${p.image_url}" class="w-10 h-10 rounded object-cover border border-gray-100 flex-shrink-0">
+                                html += `<a href="<?= BASE_URL ?>/shop/product-detail.php?slug=${encodeURIComponent(p.slug || '')}" class="flex items-center gap-3 px-4 py-2 hover:bg-red-50 transition-colors">
+                                            <img src="${escHeader(p.image_url)}" class="w-10 h-10 rounded object-cover border border-gray-100 flex-shrink-0">
                                             <div class="overflow-hidden">
-                                                <div class="text-sm font-medium text-gray-800 truncate">${p.product_name}</div>
-                                                <div class="text-xs text-axeron-red font-bold">${p.price_formatted}</div>
+                                                <div class="text-sm font-medium text-gray-800 truncate">${escHeader(p.product_name)}</div>
+                                                <div class="text-xs text-axeron-red font-bold">${escHeader(p.price_formatted)}</div>
                                             </div>
                                          </a>`;
                             });
@@ -810,7 +817,7 @@ $siteNameDisplay = $settings['site_name'] ?? 'Axeron';
                         dropdown.innerHTML = html;
                         dropdown.classList.remove('hidden');
                     } else {
-                        dropdown.innerHTML = `<div class="px-4 py-3 text-sm text-gray-500 text-center">Không tìm thấy "${keyword}"</div>`;
+                        dropdown.innerHTML = `<div class="px-4 py-3 text-sm text-gray-500 text-center">Không tìm thấy "${escHeader(keyword)}"</div>`;
                         dropdown.classList.remove('hidden');
                     }
                 } catch (e) {

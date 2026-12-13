@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Users Management
  */
@@ -653,10 +657,10 @@ function openAuditTrail(userId) {
                             <span class="material-symbols-outlined !text-sm">${act.icon}</span>
                         </div>
                         <div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                            <h4 class="font-bold text-gray-800 text-sm">${act.title}</h4>
-                            <p class="text-gray-600 text-sm mt-1">${act.description}</p>
+                            <h4 class="font-bold text-gray-800 text-sm">${escapeHtml(act.title)}</h4>
+                            <p class="text-gray-600 text-sm mt-1">${escapeHtml(act.description)}</p>
                             <p class="text-gray-400 text-xs mt-2 flex items-center gap-1">
-                                <span class="material-symbols-outlined !text-[14px]">schedule</span> ${timeStr}
+                                <span class="material-symbols-outlined !text-[14px]">schedule</span> ${escapeHtml(timeStr)}
                             </p>
                         </div>
                     </div>

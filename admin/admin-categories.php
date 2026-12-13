@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Categories Management - Tree View
  */
@@ -67,7 +71,7 @@ function renderCategoryTree($tree, $level = 0) {
                 <div class="min-w-0">
                     <p class="<?= $fontClass ?> truncate"><?= htmlspecialchars($cat['category_name']) ?></p>
                     <div class="flex items-center gap-2 mt-0.5">
-                        <span class="text-xs text-gray-400">/<?= $cat['slug'] ?></span>
+                        <span class="text-xs text-gray-400">/<?= htmlspecialchars($cat['slug'], ENT_QUOTES, 'UTF-8') ?></span>
                         <?php if ($cat['parent_name']): ?>
                         <span class="text-xs text-gray-300">•</span>
                         <span class="text-xs text-gray-400">Thuộc: <span class="text-axeron-red"><?= htmlspecialchars($cat['parent_name']) ?></span></span>
@@ -166,7 +170,7 @@ function openCategoryModal(categoryId = null) {
     const parentOptions = allCategories.map(c => {
         const prefix = '—'.repeat(c.depth);
         const indent = c.depth > 0 ? prefix + ' ' : '';
-        return `<option value="${c.category_id}">${indent}${c.category_name}</option>`;
+        return `<option value="${Number(c.category_id) || 0}">${indent}${escapeHtml(c.category_name)}</option>`;
     }).join('');
 
     const modalContent = `

@@ -1,4 +1,8 @@
-<?php
+﻿<?php
+if (!defined('BASE_URL') || !function_exists('isAdmin') || !isLoggedIn() || !isAdmin()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 /**
  * Admin Products Management
  */
@@ -329,8 +333,8 @@ function renderProductStatCard($title, $value, $trendData, $icon, $colorClass, $
                                class="p-2 hover:bg-gray-100 rounded-lg transition-colors" title="Sửa">
                                 <span class="material-symbols-outlined text-gray-600">edit</span>
                             </a>
-                            <a href="<?= BASE_URL ?>/shop/product-detail.php?slug=<?= $product['slug'] ?>"
-                               target="_blank" class="p-2 hover:bg-gray-100 rounded-lg transition-colors" title="Xem">
+                            <a href="<?= BASE_URL ?>/shop/product-detail.php?slug=<?= urlencode($product['slug']) ?>"
+                               target="_blank" rel="noopener noreferrer" class="p-2 hover:bg-gray-100 rounded-lg transition-colors" title="Xem">
                                 <span class="material-symbols-outlined text-gray-600">visibility</span>
                             </a>
                             <button onclick="deleteProduct(<?= $product['product_id'] ?>)"
@@ -399,7 +403,7 @@ function openProductModal(productId = null) {
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Danh mục *</label>
                         <select name="category_id" id="category_id" required class="w-full px-4 py-2 border border-gray-300 rounded-lg">
-                            ${categories.map(c => `<option value="${c.category_id}">${c.category_name}</option>`).join('')}
+                            ${categories.map(c => `<option value="${Number(c.category_id) || 0}">${escapeHtml(c.category_name)}</option>`).join('')}
                         </select>
                     </div>
                     <!-- Brand -->
@@ -407,7 +411,7 @@ function openProductModal(productId = null) {
                         <label class="block text-sm font-medium text-gray-700 mb-1">Thương hiệu</label>
                         <select name="brand_id" id="brand_id" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
                             <option value="">-- Chọn thương hiệu --</option>
-                            ${brands.map(b => `<option value="${b.brand_id}">${b.brand_name}</option>`).join('')}
+                            ${brands.map(b => `<option value="${Number(b.brand_id) || 0}">${escapeHtml(b.brand_name)}</option>`).join('')}
                         </select>
                     </div>
                 </div>
@@ -767,7 +771,7 @@ function renderPendingImages() {
     grid.innerHTML = pendingImages.map((img, index) => `
         <div class="relative group rounded-lg overflow-hidden border ${img.is_primary ? 'border-axeron-red ring-2 ring-axeron-red' : 'border-gray-200'} bg-gray-50 flex flex-col">
             <div class="relative aspect-square">
-                <img src="${img.previewUrl}" alt="${img.name}"
+                <img src="${escapeHtml(img.previewUrl)}" alt="${escapeHtml(img.name)}"
                      class="w-full h-full object-cover">
                 <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     ${img.is_primary ? `
@@ -786,7 +790,7 @@ function renderPendingImages() {
                 <label class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold mb-1">Màu sắc</label>
                 <input type="text" 
                        list="color-options" 
-                       value="${img.color || ''}" 
+                       value="${escapeHtml(img.color || '')}" 
                        onchange="updatePendingImageColor(${index}, this.value)" 
                        class="w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" 
                        placeholder="Không chọn">
@@ -860,7 +864,7 @@ function renderProductImages() {
     grid.innerHTML = currentProductImages.map((img, index) => `
         <div class="relative group rounded-lg overflow-hidden border ${img.is_primary ? 'border-axeron-red ring-2 ring-axeron-red' : 'border-gray-200'} bg-gray-50 flex flex-col">
             <div class="relative aspect-square">
-                <img src="${getImageUrl(img.image_url || img.secure_url)}" alt="${img.alt_text || ''}"
+                <img src="${escapeHtml(getImageUrl(img.image_url || img.secure_url))}" alt="${escapeHtml(img.alt_text || '')}"
                      class="w-full h-full object-cover">
                 <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     ${img.is_primary ? `
@@ -879,7 +883,7 @@ function renderProductImages() {
                 <label class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold mb-1">Màu sắc</label>
                 <input type="text" 
                        list="color-options" 
-                       value="${img.color || ''}" 
+                       value="${escapeHtml(img.color || '')}" 
                        onchange="updateImageColor(${img.image_id}, this.value)" 
                        class="w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" 
                        placeholder="Không chọn">
@@ -1125,13 +1129,13 @@ function addVariantRow(variant = null) {
     row.innerHTML = `
         <td class="px-2 py-1.5">
             <input type="hidden" class="variant-id" value="${id}">
-            <input type="text" class="variant-sku w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${sku}" required placeholder="SKU...">
+            <input type="text" class="variant-sku w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${escapeHtml(sku)}" required placeholder="SKU...">
         </td>
         <td class="px-2 py-1.5">
-            <input type="text" list="color-options" class="variant-color w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${color}" placeholder="Màu...">
+            <input type="text" list="color-options" class="variant-color w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${escapeHtml(color)}" placeholder="Màu...">
         </td>
         <td class="px-2 py-1.5">
-            <input type="text" class="variant-size w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${size}" placeholder="Size...">
+            <input type="text" class="variant-size w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${escapeHtml(size)}" placeholder="Size...">
         </td>
         <td class="px-2 py-1.5">
             <input type="number" class="variant-extra-price w-full text-xs px-2 py-1 border border-gray-300 rounded focus:ring-1 focus:ring-axeron-red outline-none bg-white" value="${extraPrice}" min="0" step="1000">

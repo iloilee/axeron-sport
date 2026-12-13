@@ -19,6 +19,36 @@ if (strpos($siteFaviconUrl, 'http') !== 0 && !empty($siteFaviconUrl)) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="<?= htmlspecialchars(generateCsrfToken()) ?>">
+    <script>
+    (function() {
+        if (window.__axeronCsrfFetchPatched) return;
+        window.__axeronCsrfFetchPatched = true;
+        const origFetch = window.fetch;
+        window.fetch = function(resource, config) {
+            config = config || {};
+            const method = (config.method || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD') {
+                const urlStr = typeof resource === 'string' ? resource : (resource && resource.url ? resource.url : '');
+                const isSameOrigin = !urlStr || urlStr.startsWith('/') || urlStr.startsWith(window.location.origin);
+                if (isSameOrigin) {
+                    const meta = document.querySelector('meta[name="csrf-token"]');
+                    const token = meta ? meta.getAttribute('content') : '';
+                    if (token) {
+                        if (config.headers instanceof Headers) {
+                            if (!config.headers.has('X-CSRF-Token')) config.headers.set('X-CSRF-Token', token);
+                        } else {
+                            config.headers = Object.assign({}, config.headers || {});
+                            if (!config.headers['X-CSRF-Token'] && !config.headers['x-csrf-token']) {
+                                config.headers['X-CSRF-Token'] = token;
+                            }
+                        }
+                    }
+                }
+            }
+            return origFetch.call(this, resource, config);
+        };
+    })();
+    </script>
     <?php
         $defaultSiteName = $settings['site_name'] ?? 'Axeron Sport';
         $defaultTagline = $settings['site_tagline'] ?? 'Dụng cụ thể thao chuyên nghiệp';

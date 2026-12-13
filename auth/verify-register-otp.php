@@ -140,16 +140,20 @@ $flash = getFlash();
             document.body.appendChild(toastContainer);
 
             const toast = document.createElement('div');
-            const flashType = '<?= $flash['type'] ?>';
-            const flashMsg = <?= json_encode($flash['message']) ?>;
+            const flashType = <?= json_encode($flash['type'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            const flashMsg = <?= json_encode($flash['message'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
             const bgColor = flashType === 'success' ? 'bg-green-600' : (flashType === 'error' ? 'bg-red-600' : 'bg-blue-600');
             const icon = flashType === 'success' ? 'check_circle' : (flashType === 'error' ? 'error' : 'info');
 
             toast.className = `${bgColor} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3 transform transition-all duration-300 translate-x-full opacity-0`;
-            toast.innerHTML = `
-                <span class="material-symbols-outlined">${icon}</span>
-                <span class="font-medium">${flashMsg}</span>
-            `;
+            const iconEl = document.createElement('span');
+            iconEl.className = 'material-symbols-outlined';
+            iconEl.textContent = icon;
+            const msgEl = document.createElement('span');
+            msgEl.className = 'font-medium';
+            msgEl.textContent = String(flashMsg ?? '');
+            toast.appendChild(iconEl);
+            toast.appendChild(msgEl);
             toastContainer.appendChild(toast);
 
             // Animate in
