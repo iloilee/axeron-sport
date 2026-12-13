@@ -6,6 +6,7 @@
 Options -Indexes
 
 # 2. Chặn đứng việc truy cập vào file .env và tất cả các thư mục/file ẩn (như .git, .vscode)
+RedirectMatch 403 (?i)(^|/)\.
 <FilesMatch "^\.">
     Require all denied
 </FilesMatch>
