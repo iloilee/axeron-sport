@@ -60,6 +60,16 @@ if (strpos($siteFaviconUrl, 'http') !== 0 && !empty($siteFaviconUrl)) {
         }
     ?>
     <title><?= $displayTitle ?></title>
+    <?php
+        $seoDesc = isset($pageDescription) && trim((string) $pageDescription) !== ''
+            ? trim((string) $pageDescription)
+            : ($settings['site_description'] ?? 'Axeron Sport — Cửa hàng dụng cụ thể thao chuyên nghiệp, chính hãng.');
+        $reqPath = strtok($_SERVER['REQUEST_URI'] ?? '/', '?') ?: '/';
+        $isPrivatePath = strpos($reqPath, '/admin') === 0 || strpos($reqPath, '/auth') === 0;
+    ?>
+    <meta name="description" content="<?= htmlspecialchars($seoDesc) ?>" />
+    <link rel="canonical" href="https://axeronsport.xyz<?= htmlspecialchars($reqPath) ?>" />
+    <meta name="robots" content="<?= $isPrivatePath ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1' ?>" />
     <link rel="icon" href="<?= htmlspecialchars($siteFaviconUrl) ?>" />
     <!-- Compiled Tailwind CSS -->
     <link rel="stylesheet" href="<?= (defined('BASE_URL') ? BASE_URL : '') ?>/assets/css/output.css?v=<?= filemtime(__DIR__ . '/../assets/css/output.css') ?>">
